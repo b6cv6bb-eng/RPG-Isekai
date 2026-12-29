@@ -1,0 +1,6 @@
+{
+  "name": "Aethermark",
+  "description": "RPG Isekai de fantasia medieval com interface imersiva, criação de protagonista e gerenciamento de crônicas salvas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,90 @@
+<resources>
+    <string name="app_name">Aethermark</string>
+    <string name="game_title_main">AETHERMARK</string>
+    <string name="game_subtitle">Crônicas do Outro Mundo</string>
+    <string name="game_tagline">Entre dois mundos, cada escolha escreve a sua lenda.</string>
+
+    <!-- Loading Screen -->
+    <string name="loading_portal_cd">Arte de fundo do portal de invocação Isekai</string>
+    <string name="loading_status_prefix">Sincronizando Véu Astral</string>
+    <string name="loading_phrase_1">Alinhando os selos da convergência entre mundos…</string>
+    <string name="loading_phrase_2">Sussurros antigos ecoam pelas muralhas de Eldoria…</string>
+    <string name="loading_phrase_3">Despertando memórias adormecidas de outra existência…</string>
+    <string name="loading_phrase_4">Preparando o pergaminho do seu novo destino…</string>
+
+    <!-- Main Menu -->
+    <string name="menu_bg_cd">Vista da sacada medieval sobre o reino noturno</string>
+    <string name="menu_crest_cd">Brasão astral de Aethermark</string>
+    <string name="menu_start_game">Iniciar Jogo</string>
+    <string name="menu_start_game_sub">Forjar um novo protagonista</string>
+    <string name="menu_continue_game">Continuar Jogo</string>
+    <string name="menu_continue_game_sub">Consultar crônicas salvas</string>
+    <string name="menu_tutorial">Tutorial</string>
+    <string name="menu_tutorial_sub">Conceitos e fundamentos do reino</string>
+    <string name="menu_stage_footer">Etapa I • Prólogo &amp; Identidade</string>
+
+    <!-- Navigation / Common -->
+    <string name="action_back">Voltar</string>
+    <string name="action_back_to_menu">Voltar ao Menu Principal</string>
+    <string name="action_confirm_character">Confirmar Personagem</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_delete">Excluir</string>
+
+    <!-- Tutorial Screen -->
+    <string name="tutorial_title">Códice do Viajante</string>
+    <string name="tutorial_subtitle">Guia introdutório ao universo de Aethermark</string>
+    <string name="tutorial_tab_isekai">O Chamado</string>
+    <string name="tutorial_tab_creation">Protagonista</string>
+    <string name="tutorial_tab_world">Interação</string>
+    <string name="tutorial_tab_saves">Crônicas</string>
+
+    <!-- Continue Game Screen -->
+    <string name="continue_title">Crônicas Salvas</string>
+    <string name="continue_subtitle">Registros reais preservados neste dispositivo</string>
+    <string name="continue_empty_title">Nenhuma crônica encontrada</string>
+    <string name="continue_empty_body">Ainda não há nenhum jogo salvo. Inicie uma nova jornada e confirme seu protagonista para registrar a primeira crônica no livro do destino.</string>
+    <string name="continue_create_now">Criar Protagonista</string>
+    <string name="continue_slot_ready_badge">Protagonista Preparado</string>
+    <string name="continue_slot_load_action">Selecionar Crônica</string>
+    <string name="continue_delete_cd">Excluir registro salvo</string>
+    <string name="continue_delete_dialog_title">Apagar Crônica?</string>
+    <string name="continue_delete_dialog_body">Deseja remover permanentemente os registros de %1$s? Esta ação não poderá ser desfeita.</string>
+    <string name="continue_selected_dialog_title">Crônica Verificada</string>
+    <string name="continue_selected_dialog_body">Os dados de %1$s foram carregados com sucesso e estão prontos para o início da aventura quando os próximos capítulos forem liberados.</string>
+
+    <!-- Character Creation Screen -->
+    <string name="creation_title">Forjar Protagonista</string>
+    <string name="creation_tab_identity">Identidade</string>
+    <string name="creation_tab_appearance">Aparência</string>
+    <string name="creation_tab_essence">Essência</string>
+    <string name="creation_field_first_name">Nome do Protagonista *</string>
+    <string name="creation_field_first_name_hint">Ex.: Kael, Lyra, Arthur</string>
+    <string name="creation_field_last_name">Sobrenome (opcional)</string>
+    <string name="creation_field_last_name_hint">Ex.: Valen, Ashford</string>
+    <string name="creation_field_gender">Gênero</string>
+    <string name="creation_field_age">Idade</string>
+    <string name="creation_field_skin_tone">Tom de Pele</string>
+    <string name="creation_field_eye_color">Cor dos Olhos</string>
+    <string name="creation_field_hair_style">Estilo de Cabelo</string>
+    <string name="creation_field_hair_color">Cor do Cabelo</string>
+    <string name="creation_field_height">Altura</string>
+    <string name="creation_field_physical_traits">Características Físicas e Marcas Visuais</string>
+    <string name="creation_field_visual_notes">Outras características visuais (opcional)</string>
+    <string name="creation_field_visual_notes_hint">Ex.: capa desgastada, olhar melancólico, anel de prata</string>
+    <string name="creation_field_personality">Personalidade Dominante</string>
+    <string name="creation_field_origin">Origem Anterior à Reencarnação</string>
+    <string name="creation_field_custom_origin">Detalhe sua origem anterior (opcional)</string>
+    <string name="creation_field_custom_origin_hint">Ex.: trabalhava no turno da noite antes do eclipse…</string>
+    <string name="creation_field_bio">Breve Descrição do Personagem</string>
+    <string name="creation_field_bio_hint">Quem era você antes do chamado e o que carrega consigo?</string>
+    <string name="creation_error_name_required">Informe o nome do protagonista antes de confirmar.</string>
+    <string name="creation_error_bio_required">Escreva uma breve descrição do personagem.</string>
+    <string name="creation_confirmed_title">Protagonista Validado e Preparado</string>
+    <string name="creation_confirmed_subtitle">Identidade selada no códice inicial. A aventura começará em etapas futuras.</string>
+    <string name="creation_confirmed_return_menu">Retornar ao Menu</string>
+    <string name="creation_confirmed_keep_editing">Continuar Editando</string>
+    <string name="creation_discard_title">Descartar Alterações?</string>
+    <string name="creation_discard_body">Você ainda não confirmou seu protagonista. Deseja retornar ao menu principal?</string>
+    <string name="creation_discard_confirm">Sim, Voltar</string>
+</resources>
