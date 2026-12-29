@@ -12,6 +12,7 @@ import com.example.data.model.PhysicalTraitOption
 import com.example.data.model.ProtagonistDraft
 import com.example.data.model.SkinToneOption
 import com.example.data.repository.SaveRepository
+import com.example.ui.components.CameraFocusMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,13 +21,16 @@ import kotlinx.coroutines.launch
 
 enum class CreationTab {
     IDENTITY,
-    APPEARANCE,
+    FACE_SKIN,
+    HAIR,
+    MARKS,
     ESSENCE
 }
 
 data class CharacterCreationUiState(
     val draft: ProtagonistDraft = ProtagonistDraft(),
     val activeTab: CreationTab = CreationTab.IDENTITY,
+    val cameraMode: CameraFocusMode = CameraFocusMode.FULL_BODY,
     val nameError: Boolean = false,
     val bioError: Boolean = false,
     val isSaving: Boolean = false,
@@ -42,7 +46,20 @@ class CharacterCreationViewModel(
     val uiState: StateFlow<CharacterCreationUiState> = _uiState.asStateFlow()
 
     fun selectTab(tab: CreationTab) {
-        _uiState.update { it.copy(activeTab = tab) }
+        val suggestedCamera = when (tab) {
+            CreationTab.FACE_SKIN, CreationTab.HAIR, CreationTab.MARKS -> CameraFocusMode.FACE
+            CreationTab.IDENTITY, CreationTab.ESSENCE -> CameraFocusMode.FULL_BODY
+        }
+        _uiState.update {
+            it.copy(
+                activeTab = tab,
+                cameraMode = suggestedCamera
+            )
+        }
+    }
+
+    fun setCameraMode(mode: CameraFocusMode) {
+        _uiState.update { it.copy(cameraMode = mode) }
     }
 
     fun updateFirstName(value: String) {
@@ -197,7 +214,8 @@ class CharacterCreationViewModel(
                 it.copy(
                     nameError = missingName,
                     bioError = missingBio,
-                    activeTab = targetTab
+                    activeTab = targetTab,
+                    cameraMode = CameraFocusMode.FULL_BODY
                 )
             }
             return

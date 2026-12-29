@@ -62,6 +62,7 @@ import com.example.ui.theme.AstralTeal
 import com.example.ui.theme.BrassHairline
 import com.example.ui.theme.ElevatedBronzeSlate
 import com.example.ui.theme.ImperialGold
+import com.example.ui.theme.LocalGameSettings
 import com.example.ui.theme.MidnightSlate
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.ParchmentIvory
@@ -136,17 +137,19 @@ fun GildedDivider(
 @Composable
 fun OrnatePanel(
     modifier: Modifier = Modifier,
-    containerColor: Color = MidnightSlate.copy(alpha = 0.92f),
+    containerColor: Color = MidnightSlate.copy(alpha = 0.90f),
     borderColor: Color = AntiqueBrass.copy(alpha = 0.65f),
     cornerAccentColor: Color = ImperialGold.copy(alpha = 0.8f),
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 10.dp,
     content: @Composable () -> Unit
 ) {
+    val highContrast = LocalGameSettings.current.highContrastPanels
+    val resolvedBg = if (highContrast) ObsidianVoid.copy(alpha = 0.96f) else containerColor
     val shape = RoundedCornerShape(cornerRadius)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(containerColor)
+            .background(resolvedBg)
             .border(width = 1.dp, color = borderColor, shape = shape)
             .drawWithContent {
                 drawContent()
@@ -264,7 +267,7 @@ fun FantasyActionButton(
                 scaleY = scale
                 alpha = if (enabled) 1f else 0.55f
             }
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(bgBrush)
             .border(
@@ -280,7 +283,7 @@ fun FantasyActionButton(
                 ),
                 onClick = onClick
             )
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(

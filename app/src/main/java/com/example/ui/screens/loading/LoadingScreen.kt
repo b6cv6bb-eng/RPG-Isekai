@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -64,6 +64,7 @@ import com.example.ui.theme.AntiqueBrass
 import com.example.ui.theme.AstralGoldLight
 import com.example.ui.theme.AstralTeal
 import com.example.ui.theme.ImperialGold
+import com.example.ui.theme.LocalGameSettings
 import com.example.ui.theme.MidnightSlate
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.ParchmentIvory
@@ -154,13 +155,15 @@ fun LoadingScreen(
                 )
         )
 
-        AstralDustOverlay(particleCount = 16)
+        if (LocalGameSettings.current.astralParticlesEnabled) {
+            AstralDustOverlay(particleCount = 16)
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 32.dp, vertical = 18.dp),
+                .windowInsetsPadding(WindowInsets.displayCutout)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Upper-left title lockup tailored for widescreen sunset framing

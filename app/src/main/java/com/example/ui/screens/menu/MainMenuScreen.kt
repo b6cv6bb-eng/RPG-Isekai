@@ -11,11 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.HistoryEdu
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -52,6 +56,7 @@ import com.example.ui.components.OrnatePanel
 import com.example.ui.components.RunicCrestEmblem
 import com.example.ui.theme.AgedSilver
 import com.example.ui.theme.AstralGoldLight
+import com.example.ui.theme.LocalGameSettings
 import com.example.ui.theme.MidnightSlate
 import com.example.ui.theme.MutedAsh
 import com.example.ui.theme.ObsidianVoid
@@ -62,15 +67,27 @@ fun MainMenuScreen(
     viewModel: MainMenuViewModel,
     onStartGame: () -> Unit,
     onContinueGame: () -> Unit,
-    onOpenTutorial: () -> Unit
+    onOpenTutorial: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val settings = LocalGameSettings.current
+    val haptics = LocalHapticFeedback.current
+
+    val withFeedback: (() -> Unit) -> () -> Unit = { action ->
+        {
+            if (settings.hapticsEnabled) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            action()
+        }
+    }
 
     val revealAlpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         revealAlpha.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
         )
     }
 
@@ -95,51 +112,53 @@ fun MainMenuScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Layered atmospheric scrim preserving nocturnal castle vista on upper right
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         0.0f to ObsidianVoid.copy(alpha = 0.72f),
-                        0.38f to ObsidianVoid.copy(alpha = 0.34f),
-                        0.70f to ObsidianVoid.copy(alpha = 0.78f),
+                        0.40f to ObsidianVoid.copy(alpha = 0.34f),
+                        0.72f to ObsidianVoid.copy(alpha = 0.78f),
                         1.0f to ObsidianVoid.copy(alpha = 0.96f)
                     )
                 )
         )
 
-        AstralDustOverlay(particleCount = 18)
+        if (settings.astralParticlesEnabled) {
+            AstralDustOverlay(particleCount = 16)
+        }
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(WindowInsets.displayCutout)
         ) {
-            val isWideScreen = maxWidth >= 560.dp
+            val isWideScreen = maxWidth >= 540.dp
 
             if (isWideScreen) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 32.dp, vertical = 16.dp)
+                        .padding(horizontal = 24.dp, vertical = 12.dp)
                         .graphicsLayer { alpha = revealAlpha.value },
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(28.dp)
+                    horizontalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     TitleLockup(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(0.95f),
                         centered = false
                     )
                     MenuActionsColumn(
                         savedGamesCount = uiState.savedGamesCount,
-                        onStartGame = onStartGame,
-                        onContinueGame = onContinueGame,
-                        onOpenTutorial = onOpenTutorial,
+                        onStartGame = withFeedback(onStartGame),
+                        onContinueGame = withFeedback(onContinueGame),
+                        onOpenTutorial = withFeedback(onOpenTutorial),
+                        onOpenSettings = withFeedback(onOpenSettings),
                         modifier = Modifier
-                            .widthIn(max = 400.dp)
-                            .weight(1f)
+                            .widthIn(max = 360.dp)
+                            .weight(1.05f)
                     )
                 }
             } else {
@@ -147,26 +166,25 @@ fun MainMenuScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 24.dp)
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
                         .graphicsLayer { alpha = revealAlpha.value },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     TitleLockup(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 20.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         centered = true
                     )
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     MenuActionsColumn(
                         savedGamesCount = uiState.savedGamesCount,
-                        onStartGame = onStartGame,
-                        onContinueGame = onContinueGame,
-                        onOpenTutorial = onOpenTutorial,
-                        modifier = Modifier.widthIn(max = 440.dp)
+                        onStartGame = withFeedback(onStartGame),
+                        onContinueGame = withFeedback(onContinueGame),
+                        onOpenTutorial = withFeedback(onOpenTutorial),
+                        onOpenSettings = withFeedback(onOpenSettings),
+                        modifier = Modifier.widthIn(max = 400.dp)
                     )
                 }
             }
@@ -186,30 +204,30 @@ private fun TitleLockup(
         modifier = modifier,
         horizontalAlignment = alignment
     ) {
-        RunicCrestEmblem()
-        Spacer(modifier = Modifier.height(14.dp))
+        RunicCrestEmblem(modifier = Modifier.size(40.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.game_title_main),
             style = MaterialTheme.typography.displayLarge,
             color = AstralGoldLight,
             textAlign = textAlign
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = stringResource(R.string.game_subtitle),
             style = MaterialTheme.typography.headlineSmall,
             color = ParchmentIvory,
             textAlign = textAlign
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        GildedDivider(modifier = Modifier.widthIn(max = 260.dp))
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        GildedDivider(modifier = Modifier.widthIn(max = 220.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.game_tagline),
             style = MaterialTheme.typography.titleLarge,
             color = AgedSilver,
             textAlign = textAlign,
-            modifier = Modifier.widthIn(max = 360.dp)
+            modifier = Modifier.widthIn(max = 320.dp)
         )
     }
 }
@@ -220,6 +238,7 @@ private fun MenuActionsColumn(
     onStartGame: () -> Unit,
     onContinueGame: () -> Unit,
     onOpenTutorial: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -233,8 +252,8 @@ private fun MenuActionsColumn(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FantasyActionButton(
                     text = stringResource(R.string.menu_start_game),
@@ -266,10 +285,20 @@ private fun MenuActionsColumn(
                     testTag = "tutorial_button",
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                FantasyActionButton(
+                    text = stringResource(R.string.menu_settings),
+                    subtitle = stringResource(R.string.menu_settings_sub),
+                    leadingIcon = Icons.Filled.Settings,
+                    variant = FantasyButtonVariant.SUBTLE_GHOST,
+                    onClick = onOpenSettings,
+                    testTag = "settings_button",
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         Text(
             text = stringResource(R.string.menu_stage_footer),

@@ -5,7 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import com.example.data.model.GameSettings
 
 private val AethermarkDarkColorScheme = darkColorScheme(
     primary = ImperialGold,
@@ -45,14 +48,19 @@ val AethermarkShapes = Shapes(
     extraLarge = RoundedCornerShape(18.dp)
 )
 
+val LocalGameSettings = staticCompositionLocalOf { GameSettings() }
+
 @Composable
 fun AethermarkTheme(
+    settings: GameSettings = GameSettings(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = AethermarkDarkColorScheme,
-        typography = AethermarkTypography,
-        shapes = AethermarkShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalGameSettings provides settings) {
+        MaterialTheme(
+            colorScheme = AethermarkDarkColorScheme,
+            typography = createScaledTypography(settings.textScale),
+            shapes = AethermarkShapes,
+            content = content
+        )
+    }
 }

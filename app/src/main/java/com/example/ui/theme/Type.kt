@@ -26,96 +26,101 @@ val JakartaSansFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold)
 )
 
-val AethermarkTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = CinzelFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 36.sp,
-        lineHeight = 42.sp,
-        letterSpacing = 3.sp
-    ),
-    displaySmall = TextStyle(
-        fontFamily = CinzelFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 1.8.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = CinzelFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 1.2.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = CinzelFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.8.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = CormorantFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.4.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = JakartaSansFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.25.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = JakartaSansFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.6.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = JakartaSansFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.15.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = JakartaSansFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.2.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = JakartaSansFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.3.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = CinzelFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 1.2.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = JakartaSansFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = JakartaSansFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.6.sp
+fun createScaledTypography(scale: Float = 1.0f): Typography {
+    val s = scale.coerceIn(0.80f, 1.35f)
+    return Typography(
+        displayLarge = TextStyle(
+            fontFamily = CinzelFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = (26f * s).sp,
+            lineHeight = (31f * s).sp,
+            letterSpacing = (2.2f * s).sp
+        ),
+        displaySmall = TextStyle(
+            fontFamily = CinzelFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (20f * s).sp,
+            lineHeight = (25f * s).sp,
+            letterSpacing = (1.4f * s).sp
+        ),
+        headlineMedium = TextStyle(
+            fontFamily = CinzelFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (17f * s).sp,
+            lineHeight = (22f * s).sp,
+            letterSpacing = (1.0f * s).sp
+        ),
+        headlineSmall = TextStyle(
+            fontFamily = CinzelFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = (14.5f * s).sp,
+            lineHeight = (19f * s).sp,
+            letterSpacing = (0.7f * s).sp
+        ),
+        titleLarge = TextStyle(
+            fontFamily = CormorantFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = (15.5f * s).sp,
+            lineHeight = (20f * s).sp,
+            letterSpacing = (0.3f * s).sp
+        ),
+        titleMedium = TextStyle(
+            fontFamily = JakartaSansFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (13.5f * s).sp,
+            lineHeight = (18f * s).sp,
+            letterSpacing = (0.2f * s).sp
+        ),
+        titleSmall = TextStyle(
+            fontFamily = JakartaSansFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (12f * s).sp,
+            lineHeight = (16f * s).sp,
+            letterSpacing = (0.4f * s).sp
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = JakartaSansFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = (13f * s).sp,
+            lineHeight = (18.5f * s).sp,
+            letterSpacing = (0.15f * s).sp
+        ),
+        bodyMedium = TextStyle(
+            fontFamily = JakartaSansFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = (12f * s).sp,
+            lineHeight = (17f * s).sp,
+            letterSpacing = (0.15f * s).sp
+        ),
+        bodySmall = TextStyle(
+            fontFamily = JakartaSansFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = (11f * s).sp,
+            lineHeight = (15f * s).sp,
+            letterSpacing = (0.2f * s).sp
+        ),
+        labelLarge = TextStyle(
+            fontFamily = CinzelFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (12f * s).sp,
+            lineHeight = (15f * s).sp,
+            letterSpacing = (1.0f * s).sp
+        ),
+        labelMedium = TextStyle(
+            fontFamily = JakartaSansFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (11f * s).sp,
+            lineHeight = (14f * s).sp,
+            letterSpacing = (0.4f * s).sp
+        ),
+        labelSmall = TextStyle(
+            fontFamily = JakartaSansFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = (10f * s).sp,
+            lineHeight = (13f * s).sp,
+            letterSpacing = (0.4f * s).sp
+        )
     )
-)
+}
+
+val AethermarkTypography = createScaledTypography(1.0f)

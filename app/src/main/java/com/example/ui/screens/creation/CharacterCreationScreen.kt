@@ -7,28 +7,27 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,14 +36,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.HistoryEdu
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,11 +60,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,11 +80,7 @@ import com.example.data.model.PersonalityTrait
 import com.example.data.model.PhysicalTraitOption
 import com.example.data.model.ProtagonistDraft
 import com.example.data.model.SkinToneOption
-import com.example.ui.components.AstralDustOverlay
-import com.example.ui.components.FantasyActionButton
-import com.example.ui.components.FantasyButtonVariant
-import com.example.ui.components.GildedDivider
-import com.example.ui.components.OrnatePanel
+import com.example.ui.components.Character3DViewport
 import com.example.ui.components.ProtagonistPortrait
 import com.example.ui.theme.AgedSilver
 import com.example.ui.theme.AntiqueBrass
@@ -119,146 +113,182 @@ fun CharacterCreationScreen(
 
     BackHandler(onBack = handleBack)
 
+    // Destiny-inspired dark studio void backdrop + 3-column landscape architecture
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(ObsidianVoid, MidnightSlate, ObsidianVoid)
+                Brush.horizontalGradient(
+                    0.0f to Color(0xFF07090F),
+                    0.32f to Color(0xFF101624),
+                    1.0f to ObsidianVoid
                 )
             )
+            .windowInsetsPadding(WindowInsets.displayCutout)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("character_creation_screen")
     ) {
-        AstralDustOverlay(particleCount = 12)
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Top Bar
-            Row(
+            // LEFT: Full-height interactive 3D Character Model Viewport
+            Character3DViewport(
+                protagonist = uiState.draft,
+                cameraMode = uiState.cameraMode,
+                onCameraModeChange = viewModel::setCameraMode,
                 modifier = Modifier
-                    .widthIn(max = 1040.dp)
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                    .weight(0.42f)
+                    .fillMaxHeight()
+                    .testTag("protagonist_preview_panel")
+            )
+
+            // CENTER: Vertical Destiny-style Category Column + Confirm/Back
+            Column(
+                modifier = Modifier
+                    .weight(0.22f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(
-                    onClick = handleBack,
-                    modifier = Modifier.testTag("creation_top_back_button")
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                        tint = AstralGoldLight
+                    Text(
+                        text = stringResource(R.string.creation_title).uppercase(),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = ParchmentIvory,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+
+                    DestinyCategoryRow(
+                        label = stringResource(R.string.creation_tab_identity),
+                        selected = uiState.activeTab == CreationTab.IDENTITY,
+                        onClick = { viewModel.selectTab(CreationTab.IDENTITY) },
+                        testTag = "creation_tab_identity"
+                    )
+                    DestinyCategoryRow(
+                        label = stringResource(R.string.creation_tab_face),
+                        selected = uiState.activeTab == CreationTab.FACE_SKIN,
+                        onClick = { viewModel.selectTab(CreationTab.FACE_SKIN) },
+                        testTag = "creation_tab_face"
+                    )
+                    DestinyCategoryRow(
+                        label = stringResource(R.string.creation_tab_hair),
+                        selected = uiState.activeTab == CreationTab.HAIR,
+                        onClick = { viewModel.selectTab(CreationTab.HAIR) },
+                        testTag = "creation_tab_hair"
+                    )
+                    DestinyCategoryRow(
+                        label = stringResource(R.string.creation_tab_marks),
+                        selected = uiState.activeTab == CreationTab.MARKS,
+                        onClick = { viewModel.selectTab(CreationTab.MARKS) },
+                        testTag = "creation_tab_marks"
+                    )
+                    DestinyCategoryRow(
+                        label = stringResource(R.string.creation_tab_essence),
+                        selected = uiState.activeTab == CreationTab.ESSENCE,
+                        onClick = { viewModel.selectTab(CreationTab.ESSENCE) },
+                        testTag = "creation_tab_essence"
                     )
                 }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.creation_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = AstralGoldLight,
-                    modifier = Modifier.weight(1f)
-                )
-            }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            GildedDivider(modifier = Modifier.widthIn(max = 1040.dp))
-            Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .widthIn(max = 1040.dp)
-                    .fillMaxWidth()
-            ) {
-                val isWide = maxWidth >= 560.dp
-                val isCompactHeight = maxHeight < 460.dp
-
-                if (isWide) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Concluir / Confirmar Personagem
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(enabled = !uiState.isSaving, onClick = viewModel::confirmCharacter)
+                            .testTag("confirm_character_button"),
+                        color = ImperialGold.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.dp, AstralGoldLight)
                     ) {
-                        ProtagonistPreviewSidebar(
-                            draft = uiState.draft,
-                            compactHeight = isCompactHeight,
-                            modifier = Modifier
-                                .width(if (isCompactHeight) 250.dp else 310.dp)
-                                .fillMaxHeight()
-                        )
-
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                        Box(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            CreationTabsRow(
-                                activeTab = uiState.activeTab,
-                                onSelectTab = viewModel::selectTab
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            CreationFormPane(
-                                uiState = uiState,
-                                viewModel = viewModel,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
+                            Text(
+                                text = stringResource(R.string.action_confirm_character).uppercase(),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = ObsidianVoid,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+
+                    // Cancelar / Voltar
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(onClick = handleBack)
+                            .testTag("creation_back_button"),
+                        color = MidnightSlate.copy(alpha = 0.78f),
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.dp, BrassHairline)
                     ) {
-                        ProtagonistPreviewCompactBanner(draft = uiState.draft)
-
-                        CreationTabsRow(
-                            activeTab = uiState.activeTab,
-                            onSelectTab = viewModel::selectTab
-                        )
-
-                        CreationFormPane(
-                            uiState = uiState,
-                            viewModel = viewModel,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                tint = AgedSilver,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.action_back).uppercase(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AgedSilver
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Bottom Action Bar ("Voltar" & "Confirmar Personagem")
-            Row(
+            // RIGHT: Destiny-style Visual Grid & Attribute Panel
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 1040.dp)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .weight(0.36f)
+                    .fillMaxHeight()
+                    .background(Color(0xFF0E131F).copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                    .border(1.dp, BrassHairline.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
+                    .padding(12.dp)
             ) {
-                FantasyActionButton(
-                    text = stringResource(R.string.action_back),
-                    leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                    variant = FantasyButtonVariant.SECONDARY_RUNIC,
-                    onClick = handleBack,
-                    testTag = "creation_back_button",
-                    modifier = Modifier.weight(0.42f)
-                )
-
-                FantasyActionButton(
-                    text = stringResource(R.string.action_confirm_character),
-                    leadingIcon = Icons.Filled.AutoAwesome,
-                    variant = FantasyButtonVariant.PRIMARY_GOLD,
-                    enabled = !uiState.isSaving,
-                    onClick = viewModel::confirmCharacter,
-                    testTag = "confirm_character_button",
-                    modifier = Modifier.weight(0.58f)
-                )
+                AnimatedContent(
+                    targetState = uiState.activeTab,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                    label = "destiny_right_panel"
+                ) { tab ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        when (tab) {
+                            CreationTab.IDENTITY -> IdentitySection(uiState, viewModel)
+                            CreationTab.FACE_SKIN -> FaceAndSkinSection(uiState, viewModel)
+                            CreationTab.HAIR -> HairGridSection(uiState, viewModel)
+                            CreationTab.MARKS -> MarksSection(uiState, viewModel)
+                            CreationTab.ESSENCE -> EssenceSection(uiState, viewModel)
+                        }
+                    }
+                }
             }
         }
     }
@@ -302,239 +332,47 @@ fun CharacterCreationScreen(
 }
 
 @Composable
-private fun ProtagonistPreviewCompactBanner(
-    draft: ProtagonistDraft
-) {
-    OrnatePanel(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("protagonist_preview_panel")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ProtagonistPortrait(
-                protagonist = draft,
-                size = 86.dp
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = draft.fullName.ifBlank { "Viajante Sem Nome" },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = AstralGoldLight,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${draft.gender.label} • ${draft.age} anos • ${draft.heightCm} cm",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ParchmentIvory
-                )
-                Text(
-                    text = "Olhos ${draft.eyeColor.label} • Cabelo ${draft.hairColor.label}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AgedSilver,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${draft.personality.label} • ${draft.origin.label}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AstralTeal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProtagonistPreviewSidebar(
-    draft: ProtagonistDraft,
-    compactHeight: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    OrnatePanel(
-        modifier = modifier.testTag("protagonist_preview_panel")
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(if (compactHeight) 14.dp else 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 12.dp)
-        ) {
-            ProtagonistPortrait(
-                protagonist = draft,
-                size = if (compactHeight) 124.dp else 176.dp
-            )
-
-            Text(
-                text = draft.fullName.ifBlank { "Viajante Sem Nome" },
-                style = MaterialTheme.typography.headlineSmall,
-                color = AstralGoldLight,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            GildedDivider()
-
-            PreviewDetailRow("Gênero & Idade", "${draft.gender.label}, ${draft.age} anos")
-            PreviewDetailRow("Estatura", "${draft.heightCm} cm (${draft.heightCategory.label})")
-            PreviewDetailRow("Pele", draft.skinTone.label)
-            PreviewDetailRow("Olhos", draft.eyeColor.label)
-            PreviewDetailRow("Cabelo", "${draft.hairStyle.label} (${draft.hairColor.label})")
-            PreviewDetailRow("Personalidade", draft.personality.label)
-            PreviewDetailRow("Origem", draft.origin.label)
-
-            if (draft.physicalTraits.isNotEmpty()) {
-                PreviewDetailRow(
-                    "Marcas",
-                    draft.physicalTraits.joinToString(", ") { it.label }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewDetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = AgedSilver,
-            modifier = Modifier.padding(end = 8.dp)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            color = ParchmentIvory,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun CreationTabsRow(
-    activeTab: CreationTab,
-    onSelectTab: (CreationTab) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        CreationTabButton(
-            label = stringResource(R.string.creation_tab_identity),
-            icon = Icons.Filled.Badge,
-            selected = activeTab == CreationTab.IDENTITY,
-            onClick = { onSelectTab(CreationTab.IDENTITY) },
-            testTag = "creation_tab_identity",
-            modifier = Modifier.weight(1f)
-        )
-        CreationTabButton(
-            label = stringResource(R.string.creation_tab_appearance),
-            icon = Icons.Filled.Face,
-            selected = activeTab == CreationTab.APPEARANCE,
-            onClick = { onSelectTab(CreationTab.APPEARANCE) },
-            testTag = "creation_tab_appearance",
-            modifier = Modifier.weight(1f)
-        )
-        CreationTabButton(
-            label = stringResource(R.string.creation_tab_essence),
-            icon = Icons.Filled.HistoryEdu,
-            selected = activeTab == CreationTab.ESSENCE,
-            onClick = { onSelectTab(CreationTab.ESSENCE) },
-            testTag = "creation_tab_essence",
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun CreationTabButton(
+private fun DestinyCategoryRow(
     label: String,
-    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
+    testTag: String
 ) {
-    val shape = RoundedCornerShape(10.dp)
     Surface(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(shape)
+            .clip(RoundedCornerShape(3.dp))
             .clickable(onClick = onClick)
             .testTag(testTag),
-        shape = shape,
-        color = if (selected) ElevatedBronzeSlate else RunicSlate.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(3.dp),
+        color = if (selected) ElevatedBronzeSlate.copy(alpha = 0.85f) else Color(0xFF0C101A).copy(alpha = 0.72f),
         border = BorderStroke(
-            width = if (selected) 1.4.dp else 1.dp,
-            color = if (selected) ImperialGold else BrassHairline
+            width = if (selected) 1.8.dp else 0.8.dp,
+            color = if (selected) ParchmentIvory else BrassHairline.copy(alpha = 0.75f)
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) AstralGoldLight else AgedSilver,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
+                text = label.uppercase(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                ),
                 color = if (selected) ParchmentIvory else AgedSilver,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@Composable
-private fun CreationFormPane(
-    uiState: CharacterCreationUiState,
-    viewModel: CharacterCreationViewModel,
-    modifier: Modifier = Modifier
-) {
-    OrnatePanel(modifier = modifier) {
-        AnimatedContent(
-            targetState = uiState.activeTab,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-            label = "creation_form_tab"
-        ) { tab ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                when (tab) {
-                    CreationTab.IDENTITY -> IdentitySection(uiState, viewModel)
-                    CreationTab.APPEARANCE -> AppearanceSection(uiState, viewModel)
-                    CreationTab.ESSENCE -> EssenceSection(uiState, viewModel)
-                }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(16.dp)
+                        .background(ImperialGold)
+                )
             }
         }
     }
@@ -547,42 +385,41 @@ private fun IdentitySection(
     viewModel: CharacterCreationViewModel
 ) {
     val draft = uiState.draft
+    DestinyHeader(stringResource(R.string.creation_tab_identity))
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(
-            value = draft.firstName,
-            onValueChange = viewModel::updateFirstName,
-            label = { Text(stringResource(R.string.creation_field_first_name)) },
-            placeholder = { Text(stringResource(R.string.creation_field_first_name_hint)) },
-            isError = uiState.nameError,
-            supportingText = if (uiState.nameError) {
-                { Text(stringResource(R.string.creation_error_name_required), color = CrimsonWax) }
-            } else null,
-            singleLine = true,
-            colors = fantasyTextFieldColors(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("first_name_input")
-        )
+    OutlinedTextField(
+        value = draft.firstName,
+        onValueChange = viewModel::updateFirstName,
+        label = { Text(stringResource(R.string.creation_field_first_name)) },
+        placeholder = { Text(stringResource(R.string.creation_field_first_name_hint)) },
+        isError = uiState.nameError,
+        supportingText = if (uiState.nameError) {
+            { Text(stringResource(R.string.creation_error_name_required), color = CrimsonWax) }
+        } else null,
+        singleLine = true,
+        colors = fantasyTextFieldColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("first_name_input")
+    )
 
-        OutlinedTextField(
-            value = draft.lastName,
-            onValueChange = viewModel::updateLastName,
-            label = { Text(stringResource(R.string.creation_field_last_name)) },
-            placeholder = { Text(stringResource(R.string.creation_field_last_name_hint)) },
-            singleLine = true,
-            colors = fantasyTextFieldColors(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("last_name_input")
-        )
-    }
+    OutlinedTextField(
+        value = draft.lastName,
+        onValueChange = viewModel::updateLastName,
+        label = { Text(stringResource(R.string.creation_field_last_name)) },
+        placeholder = { Text(stringResource(R.string.creation_field_last_name_hint)) },
+        singleLine = true,
+        colors = fantasyTextFieldColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("last_name_input")
+    )
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(stringResource(R.string.creation_field_gender))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        DestinySubHeader(stringResource(R.string.creation_field_gender))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             GenderOption.entries.forEach { option ->
                 FantasySelectChip(
@@ -595,24 +432,18 @@ private fun IdentitySection(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SectionLabel(stringResource(R.string.creation_field_age))
-            Text(
-                text = "${draft.age} anos",
-                style = MaterialTheme.typography.titleMedium,
-                color = AstralGoldLight
-            )
+            DestinySubHeader(stringResource(R.string.creation_field_age))
+            Text("${draft.age} anos", style = MaterialTheme.typography.titleSmall, color = AstralGoldLight)
         }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
                 onClick = { viewModel.updateAge(draft.age - 1) },
@@ -620,7 +451,6 @@ private fun IdentitySection(
             ) {
                 Icon(Icons.Filled.Remove, contentDescription = "Diminuir idade", tint = AstralGoldLight)
             }
-
             Slider(
                 value = draft.age.toFloat(),
                 onValueChange = { viewModel.updateAge(it.toInt()) },
@@ -632,7 +462,6 @@ private fun IdentitySection(
                 ),
                 modifier = Modifier.weight(1f)
             )
-
             IconButton(
                 onClick = { viewModel.updateAge(draft.age + 1) },
                 modifier = Modifier.testTag("age_increase_button")
@@ -645,27 +474,25 @@ private fun IdentitySection(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AppearanceSection(
+private fun FaceAndSkinSection(
     uiState: CharacterCreationUiState,
     viewModel: CharacterCreationViewModel
 ) {
     val draft = uiState.draft
+    DestinyHeader(stringResource(R.string.creation_tab_face))
 
-    // Skin Tone Swatches
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            SectionLabel(stringResource(R.string.creation_field_skin_tone))
+    // Skin Tone Swatches Grid
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            DestinySubHeader(stringResource(R.string.creation_field_skin_tone))
             Text(draft.skinTone.label, style = MaterialTheme.typography.bodySmall, color = AstralGoldLight)
         }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             SkinToneOption.entries.forEach { tone ->
-                ColorSwatchButton(
+                SquareSwatchButton(
                     color = tone.color,
                     selected = draft.skinTone == tone,
                     contentDescription = tone.label,
@@ -676,21 +503,18 @@ private fun AppearanceSection(
         }
     }
 
-    // Eye Color Swatches
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            SectionLabel(stringResource(R.string.creation_field_eye_color))
+    // Eye Color Swatches Grid
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            DestinySubHeader(stringResource(R.string.creation_field_eye_color))
             Text(draft.eyeColor.label, style = MaterialTheme.typography.bodySmall, color = AstralGoldLight)
         }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             EyeColorOption.entries.forEach { eye ->
-                ColorSwatchButton(
+                SquareSwatchButton(
                     color = eye.color,
                     selected = draft.eyeColor == eye,
                     contentDescription = eye.label,
@@ -701,57 +525,14 @@ private fun AppearanceSection(
         }
     }
 
-    // Hair Style
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(stringResource(R.string.creation_field_hair_style))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HairStyleOption.entries.forEach { style ->
-                FantasySelectChip(
-                    label = style.label,
-                    selected = draft.hairStyle == style,
-                    onClick = { viewModel.updateHairStyle(style) },
-                    testTag = "hair_style_${style.name.lowercase()}"
-                )
-            }
-        }
-    }
-
-    // Hair Color Swatches
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            SectionLabel(stringResource(R.string.creation_field_hair_color))
-            Text(draft.hairColor.label, style = MaterialTheme.typography.bodySmall, color = AstralGoldLight)
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HairColorOption.entries.forEach { hair ->
-                ColorSwatchButton(
-                    color = hair.color,
-                    selected = draft.hairColor == hair,
-                    contentDescription = hair.label,
-                    onClick = { viewModel.updateHairColor(hair) },
-                    testTag = "hair_color_${hair.name.lowercase()}"
-                )
-            }
-        }
-    }
-
     // Height
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SectionLabel(stringResource(R.string.creation_field_height))
+            DestinySubHeader(stringResource(R.string.creation_field_height))
             Text(
                 text = "${draft.heightCm} cm • ${draft.heightCategory.label}",
                 style = MaterialTheme.typography.bodySmall,
@@ -769,22 +550,176 @@ private fun AppearanceSection(
             )
         )
     }
+}
 
-    // Physical Traits
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HairGridSection(
+    uiState: CharacterCreationUiState,
+    viewModel: CharacterCreationViewModel
+) {
+    val draft = uiState.draft
+    DestinyHeader("${stringResource(R.string.creation_field_hair_style)} — ${draft.hairStyle.label}")
+
+    // 3x2 Visual Hairstyle Silhouette Grid (inspired by Destiny screenshot)
+    val styles = HairStyleOption.entries
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(stringResource(R.string.creation_field_physical_traits))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PhysicalTraitOption.entries.forEach { trait ->
-                FantasySelectChip(
-                    label = trait.label,
-                    selected = trait in draft.physicalTraits,
-                    onClick = { viewModel.togglePhysicalTrait(trait) },
-                    testTag = "trait_${trait.name.lowercase()}"
-                )
+        styles.chunked(3).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { style ->
+                    HairStyleGridTile(
+                        style = style,
+                        selected = draft.hairStyle == style,
+                        onClick = { viewModel.updateHairStyle(style) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(2.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        DestinyHeader(stringResource(R.string.creation_field_hair_color))
+        Text(draft.hairColor.label, style = MaterialTheme.typography.bodySmall, color = AstralGoldLight)
+    }
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        HairColorOption.entries.forEach { hair ->
+            SquareSwatchButton(
+                color = hair.color,
+                selected = draft.hairColor == hair,
+                contentDescription = hair.label,
+                onClick = { viewModel.updateHairColor(hair) },
+                testTag = "hair_color_${hair.name.lowercase()}"
+            )
+        }
+    }
+}
+
+@Composable
+private fun HairStyleGridTile(
+    style: HairStyleOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(64.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClickLabel = style.label, onClick = onClick)
+            .testTag("hair_style_${style.name.lowercase()}"),
+        shape = RoundedCornerShape(4.dp),
+        color = if (selected) ElevatedBronzeSlate else RunicSlate.copy(alpha = 0.65f),
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) ParchmentIvory else BrassHairline
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val cx = w * 0.5f
+                val fill = if (selected) ParchmentIvory else AgedSilver.copy(alpha = 0.85f)
+
+                val p = Path().apply {
+                    when (style) {
+                        HairStyleOption.CURTO_DESFIADO -> {
+                            moveTo(cx - w * 0.28f, h * 0.65f)
+                            quadraticTo(cx - w * 0.28f, h * 0.16f, cx, h * 0.16f)
+                            quadraticTo(cx + w * 0.28f, h * 0.16f, cx + w * 0.28f, h * 0.65f)
+                            lineTo(cx + w * 0.16f, h * 0.42f)
+                            lineTo(cx, h * 0.56f)
+                            lineTo(cx - w * 0.16f, h * 0.42f)
+                            close()
+                        }
+                        HairStyleOption.LONGO_FLUIDO -> {
+                            moveTo(cx - w * 0.30f, h * 0.90f)
+                            quadraticTo(cx - w * 0.34f, h * 0.18f, cx, h * 0.16f)
+                            quadraticTo(cx + w * 0.34f, h * 0.18f, cx + w * 0.30f, h * 0.90f)
+                            lineTo(cx + w * 0.15f, h * 0.84f)
+                            lineTo(cx + w * 0.14f, h * 0.44f)
+                            lineTo(cx - w * 0.14f, h * 0.44f)
+                            lineTo(cx - w * 0.15f, h * 0.84f)
+                            close()
+                        }
+                        HairStyleOption.TRANCA_REAL -> {
+                            moveTo(cx - w * 0.26f, h * 0.55f)
+                            quadraticTo(cx - w * 0.28f, h * 0.18f, cx, h * 0.16f)
+                            quadraticTo(cx + w * 0.28f, h * 0.18f, cx + w * 0.26f, h * 0.55f)
+                            lineTo(cx + w * 0.16f, h * 0.90f)
+                            lineTo(cx + w * 0.06f, h * 0.88f)
+                            lineTo(cx + w * 0.08f, h * 0.45f)
+                            lineTo(cx - w * 0.16f, h * 0.45f)
+                            close()
+                        }
+                        HairStyleOption.CORTE_ASSIMETRICO -> {
+                            moveTo(cx - w * 0.28f, h * 0.72f)
+                            quadraticTo(cx - w * 0.28f, h * 0.16f, cx, h * 0.16f)
+                            quadraticTo(cx + w * 0.30f, h * 0.18f, cx + w * 0.28f, h * 0.58f)
+                            lineTo(cx + w * 0.05f, h * 0.40f)
+                            lineTo(cx - w * 0.16f, h * 0.75f)
+                            close()
+                        }
+                        HairStyleOption.ONDULADO_NOBRE -> {
+                            moveTo(cx - w * 0.32f, h * 0.78f)
+                            cubicTo(cx - w * 0.36f, h * 0.30f, cx - w * 0.16f, h * 0.14f, cx, h * 0.16f)
+                            cubicTo(cx + w * 0.16f, h * 0.14f, cx + w * 0.36f, h * 0.30f, cx + w * 0.32f, h * 0.78f)
+                            lineTo(cx + w * 0.16f, h * 0.50f)
+                            lineTo(cx, h * 0.38f)
+                            lineTo(cx - w * 0.16f, h * 0.50f)
+                            close()
+                        }
+                        HairStyleOption.COQUE_GUERREIRO -> {
+                            moveTo(cx - w * 0.25f, h * 0.60f)
+                            quadraticTo(cx - w * 0.26f, h * 0.26f, cx, h * 0.24f)
+                            quadraticTo(cx + w * 0.26f, h * 0.26f, cx + w * 0.25f, h * 0.60f)
+                            close()
+                        }
+                    }
+                }
+                drawPath(p, color = fill)
+                if (style == HairStyleOption.COQUE_GUERREIRO) {
+                    drawCircle(color = fill, radius = w * 0.14f, center = Offset(cx, h * 0.19f))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MarksSection(
+    uiState: CharacterCreationUiState,
+    viewModel: CharacterCreationViewModel
+) {
+    val draft = uiState.draft
+    DestinyHeader(stringResource(R.string.creation_field_physical_traits))
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PhysicalTraitOption.entries.forEach { trait ->
+            FantasySelectChip(
+                label = trait.label,
+                selected = trait in draft.physicalTraits,
+                onClick = { viewModel.togglePhysicalTrait(trait) },
+                testTag = "trait_${trait.name.lowercase()}"
+            )
         }
     }
 
@@ -808,12 +743,13 @@ private fun EssenceSection(
     viewModel: CharacterCreationViewModel
 ) {
     val draft = uiState.draft
+    DestinyHeader(stringResource(R.string.creation_tab_essence))
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(stringResource(R.string.creation_field_personality))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        DestinySubHeader(stringResource(R.string.creation_field_personality))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             PersonalityTrait.entries.forEach { trait ->
                 FantasySelectChip(
@@ -830,61 +766,59 @@ private fun EssenceSection(
             color = AgedSilver,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(RunicSlate.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                .padding(10.dp)
+                .background(RunicSlate.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                .padding(8.dp)
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(stringResource(R.string.creation_field_origin))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OriginOption.entries.forEach { origin ->
-                val selected = draft.origin == origin
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { viewModel.updateOrigin(origin) }
-                        .testTag("origin_${origin.name.lowercase()}"),
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (selected) ElevatedBronzeSlate else RunicSlate.copy(alpha = 0.6f),
-                    border = BorderStroke(
-                        width = if (selected) 1.4.dp else 1.dp,
-                        color = if (selected) ImperialGold else BrassHairline
-                    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        DestinySubHeader(stringResource(R.string.creation_field_origin))
+        OriginOption.entries.forEach { origin ->
+            val selected = draft.origin == origin
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { viewModel.updateOrigin(origin) }
+                    .testTag("origin_${origin.name.lowercase()}"),
+                shape = RoundedCornerShape(6.dp),
+                color = if (selected) ElevatedBronzeSlate else RunicSlate.copy(alpha = 0.55f),
+                border = BorderStroke(
+                    width = if (selected) 1.4.dp else 0.8.dp,
+                    color = if (selected) ImperialGold else BrassHairline
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(origin.auraColor)
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(origin.auraColor)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = origin.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) AstralGoldLight else ParchmentIvory
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = origin.label,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (selected) AstralGoldLight else ParchmentIvory
-                            )
-                            Text(
-                                text = origin.summary,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = AgedSilver
-                            )
-                        }
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = AstralGoldLight,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Text(
+                            text = origin.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AgedSilver
+                        )
+                    }
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = AstralGoldLight,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
@@ -913,7 +847,7 @@ private fun EssenceSection(
             { Text(stringResource(R.string.creation_error_bio_required), color = CrimsonWax) }
         } else null,
         minLines = 3,
-        maxLines = 5,
+        maxLines = 4,
         colors = fantasyTextFieldColors(),
         modifier = Modifier
             .fillMaxWidth()
@@ -922,10 +856,22 @@ private fun EssenceSection(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+private fun DestinyHeader(title: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            color = ParchmentIvory
+        )
+        HorizontalDivider(color = BrassHairline, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun DestinySubHeader(title: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
         color = AstralGoldLight
     )
 }
@@ -937,7 +883,7 @@ private fun FantasySelectChip(
     onClick: () -> Unit,
     testTag: String
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(4.dp)
     Surface(
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -945,14 +891,14 @@ private fun FantasySelectChip(
             .clickable(onClick = onClick)
             .testTag(testTag),
         shape = shape,
-        color = if (selected) ImperialGold.copy(alpha = 0.2f) else RunicSlate.copy(alpha = 0.72f),
+        color = if (selected) ImperialGold.copy(alpha = 0.22f) else RunicSlate.copy(alpha = 0.72f),
         border = BorderStroke(
             width = if (selected) 1.4.dp else 1.dp,
             color = if (selected) ImperialGold else BrassHairline
         )
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -965,7 +911,7 @@ private fun FantasySelectChip(
 }
 
 @Composable
-private fun ColorSwatchButton(
+private fun SquareSwatchButton(
     color: Color,
     selected: Boolean,
     contentDescription: String,
@@ -976,20 +922,19 @@ private fun ColorSwatchButton(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .size(48.dp)
-            .clip(CircleShape)
             .clickable(onClickLabel = contentDescription, onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(if (selected) 36.dp else 30.dp)
-                .clip(CircleShape)
+                .size(if (selected) 36.dp else 32.dp)
+                .clip(RoundedCornerShape(3.dp))
                 .background(color)
                 .border(
-                    width = if (selected) 2.5.dp else 1.dp,
-                    color = if (selected) AstralGoldLight else AntiqueBrass,
-                    shape = CircleShape
+                    width = if (selected) 2.2.dp else 0.8.dp,
+                    color = if (selected) ParchmentIvory else AntiqueBrass,
+                    shape = RoundedCornerShape(3.dp)
                 )
         )
     }
@@ -1027,16 +972,16 @@ private fun ConfirmedProtagonistDialog(
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = null,
                 tint = AstralTeal,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(28.dp)
             )
         },
         title = { Text(stringResource(R.string.creation_confirmed_title)) },
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ProtagonistPortrait(protagonist = draft, size = 104.dp)
+                ProtagonistPortrait(protagonist = draft, size = 86.dp)
                 Text(
                     text = draft.fullName,
                     style = MaterialTheme.typography.headlineSmall,

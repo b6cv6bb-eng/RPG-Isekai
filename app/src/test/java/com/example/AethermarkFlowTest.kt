@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.audio.GameAudioManager
 import com.example.data.local.AethermarkDatabase
 import com.example.data.model.EyeColorOption
 import com.example.data.model.GenderOption
@@ -16,10 +17,13 @@ import com.example.data.model.HairColorOption
 import com.example.data.model.PhysicalTraitOption
 import com.example.data.model.ProtagonistDraft
 import com.example.data.repository.RoomSaveRepository
+import com.example.data.repository.SettingsRepository
 import com.example.ui.screens.continuegame.ContinueGameScreen
 import com.example.ui.screens.continuegame.ContinueGameViewModel
 import com.example.ui.screens.creation.CharacterCreationScreen
 import com.example.ui.screens.creation.CharacterCreationViewModel
+import com.example.ui.screens.settings.SettingsScreen
+import com.example.ui.screens.settings.SettingsViewModel
 import com.example.ui.screens.tutorial.TutorialScreen
 import com.example.ui.theme.AethermarkTheme
 import kotlinx.coroutines.flow.first
@@ -44,6 +48,7 @@ class AethermarkFlowTest {
 
     private lateinit var database: AethermarkDatabase
     private lateinit var repository: RoomSaveRepository
+    private lateinit var settingsRepository: SettingsRepository
 
     @Before
     fun setup() {
@@ -52,6 +57,8 @@ class AethermarkFlowTest {
             .allowMainThreadQueries()
             .build()
         repository = RoomSaveRepository(database.saveSlotDao())
+        settingsRepository = SettingsRepository(context)
+        settingsRepository.resetDefaults()
     }
 
     @After
@@ -118,6 +125,25 @@ class AethermarkFlowTest {
     }
 
     @Test
+    fun `settings screen updates text scale and resets defaults`() {
+        val vm = SettingsViewModel(settingsRepository, GameAudioManager())
+        composeTestRule.setContent {
+            AethermarkTheme {
+                SettingsScreen(
+                    viewModel = vm,
+                    onBackToMenu = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("text_scale_increase").performClick()
+        assertEquals(1.05f, settingsRepository.settings.value.textScale, 0.001f)
+
+        composeTestRule.onNodeWithTag("settings_reset_button").performClick()
+        assertEquals(1.0f, settingsRepository.settings.value.textScale, 0.001f)
+    }
+
+    @Test
     fun `character creation validates required fields and persists valid protagonist`() = runTest {
         val vm = CharacterCreationViewModel(repository)
         composeTestRule.setContent {
@@ -137,6 +163,10 @@ class AethermarkFlowTest {
 
         // Enter name
         composeTestRule.onNodeWithTag("first_name_input").performTextInput("Lyra")
+        // Test hair grid tab & camera toggle
+        composeTestRule.onNodeWithTag("creation_tab_hair").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("camera_mode_full").performClick()
         // Switch to Essence tab and enter bio
         composeTestRule.onNodeWithTag("creation_tab_essence").performClick()
         composeTestRule.waitForIdle()

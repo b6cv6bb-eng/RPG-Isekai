@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -67,6 +67,7 @@ import com.example.ui.theme.AstralTeal
 import com.example.ui.theme.CrimsonWax
 import com.example.ui.theme.DeepManaTeal
 import com.example.ui.theme.ImperialGold
+import com.example.ui.theme.LocalGameSettings
 import com.example.ui.theme.MidnightSlate
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.ParchmentIvory
@@ -95,13 +96,15 @@ fun ContinueGameScreen(
             )
             .testTag("continue_game_screen")
     ) {
-        AstralDustOverlay(particleCount = 12)
+        if (LocalGameSettings.current.astralParticlesEnabled) {
+            AstralDustOverlay(particleCount = 10)
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .windowInsetsPadding(WindowInsets.displayCutout)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Header

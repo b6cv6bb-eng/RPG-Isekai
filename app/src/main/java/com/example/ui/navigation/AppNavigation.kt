@@ -21,6 +21,8 @@ import com.example.ui.screens.loading.LoadingScreen
 import com.example.ui.screens.loading.LoadingViewModel
 import com.example.ui.screens.menu.MainMenuScreen
 import com.example.ui.screens.menu.MainMenuViewModel
+import com.example.ui.screens.settings.SettingsScreen
+import com.example.ui.screens.settings.SettingsViewModel
 import com.example.ui.screens.tutorial.TutorialScreen
 import kotlinx.serialization.Serializable
 
@@ -39,6 +41,9 @@ object CharacterCreationRoute
 @Serializable
 object ContinueGameRoute
 
+@Serializable
+object SettingsRoute
+
 @Composable
 fun AethermarkNavHost(appContainer: AppContainer) {
     val navController = rememberNavController()
@@ -47,18 +52,18 @@ fun AethermarkNavHost(appContainer: AppContainer) {
         navController = navController,
         startDestination = LoadingRoute,
         enterTransition = {
-            fadeIn(animationSpec = tween(320)) +
-                slideInHorizontally(animationSpec = tween(320)) { it / 16 }
+            fadeIn(animationSpec = tween(280)) +
+                slideInHorizontally(animationSpec = tween(280)) { it / 18 }
         },
         exitTransition = {
-            fadeOut(animationSpec = tween(260))
+            fadeOut(animationSpec = tween(220))
         },
         popEnterTransition = {
-            fadeIn(animationSpec = tween(300))
+            fadeIn(animationSpec = tween(260))
         },
         popExitTransition = {
-            fadeOut(animationSpec = tween(260)) +
-                slideOutHorizontally(animationSpec = tween(260)) { it / 16 }
+            fadeOut(animationSpec = tween(220)) +
+                slideOutHorizontally(animationSpec = tween(220)) { it / 18 }
         }
     ) {
         composable<LoadingRoute> {
@@ -81,17 +86,26 @@ fun AethermarkNavHost(appContainer: AppContainer) {
             MainMenuScreen(
                 viewModel = vm,
                 onStartGame = {
+                    appContainer.audioManager.playUiClick(isConfirm = true)
                     navController.navigate(CharacterCreationRoute) {
                         launchSingleTop = true
                     }
                 },
                 onContinueGame = {
+                    appContainer.audioManager.playUiClick()
                     navController.navigate(ContinueGameRoute) {
                         launchSingleTop = true
                     }
                 },
                 onOpenTutorial = {
+                    appContainer.audioManager.playUiClick()
                     navController.navigate(TutorialRoute) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSettings = {
+                    appContainer.audioManager.playUiClick()
+                    navController.navigate(SettingsRoute) {
                         launchSingleTop = true
                     }
                 }
@@ -100,7 +114,25 @@ fun AethermarkNavHost(appContainer: AppContainer) {
 
         composable<TutorialRoute> {
             TutorialScreen(
-                onBackToMenu = { navController.popBackStack() }
+                onBackToMenu = {
+                    appContainer.audioManager.playUiClick()
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable<SettingsRoute> {
+            val vm: SettingsViewModel = viewModel(
+                factory = simpleFactory {
+                    SettingsViewModel(appContainer.settingsRepository, appContainer.audioManager)
+                }
+            )
+            SettingsScreen(
+                viewModel = vm,
+                onBackToMenu = {
+                    appContainer.audioManager.playUiClick()
+                    navController.popBackStack()
+                }
             )
         }
 
@@ -110,7 +142,10 @@ fun AethermarkNavHost(appContainer: AppContainer) {
             )
             CharacterCreationScreen(
                 viewModel = vm,
-                onBackToMenu = { navController.popBackStack() }
+                onBackToMenu = {
+                    appContainer.audioManager.playUiClick()
+                    navController.popBackStack()
+                }
             )
         }
 
@@ -120,8 +155,12 @@ fun AethermarkNavHost(appContainer: AppContainer) {
             )
             ContinueGameScreen(
                 viewModel = vm,
-                onBackToMenu = { navController.popBackStack() },
+                onBackToMenu = {
+                    appContainer.audioManager.playUiClick()
+                    navController.popBackStack()
+                },
                 onCreateNewCharacter = {
+                    appContainer.audioManager.playUiClick(isConfirm = true)
                     navController.navigate(CharacterCreationRoute) {
                         popUpTo<MainMenuRoute>()
                         launchSingleTop = true
