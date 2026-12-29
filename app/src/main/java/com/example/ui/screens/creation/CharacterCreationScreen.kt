@@ -98,7 +98,8 @@ import com.example.ui.theme.RunicSlate
 @Composable
 fun CharacterCreationScreen(
     viewModel: CharacterCreationViewModel,
-    onBackToMenu: () -> Unit
+    onBackToMenu: () -> Unit,
+    onEnterTestMode: (Long) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDiscardDialog by remember { mutableStateOf(false) }
@@ -320,6 +321,11 @@ fun CharacterCreationScreen(
     if (uiState.showConfirmedDialog) {
         ConfirmedProtagonistDialog(
             draft = uiState.draft,
+            onEnterTestMode = {
+                val saveId = uiState.confirmedSaveId ?: 0L
+                viewModel.dismissConfirmedDialog()
+                onEnterTestMode(saveId)
+            },
             onReturnToMenu = {
                 viewModel.dismissConfirmedDialog()
                 onBackToMenu()
@@ -989,6 +995,7 @@ private fun fantasyTextFieldColors() = OutlinedTextFieldDefaults.colors(
 @Composable
 private fun ConfirmedProtagonistDialog(
     draft: ProtagonistDraft,
+    onEnterTestMode: () -> Unit,
     onReturnToMenu: () -> Unit,
     onKeepEditing: () -> Unit
 ) {
@@ -1051,14 +1058,36 @@ private fun ConfirmedProtagonistDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = onReturnToMenu,
-                modifier = Modifier.testTag("confirmed_return_menu_button")
-            ) {
-                Text(
-                    text = stringResource(R.string.creation_confirmed_return_menu),
-                    color = AstralGoldLight
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(
+                    onClick = onReturnToMenu,
+                    modifier = Modifier.testTag("confirmed_return_menu_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.creation_confirmed_return_menu),
+                        color = AgedSilver
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = ImperialGold,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onEnterTestMode)
+                        .testTag("confirmed_enter_test_button")
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_enter_test_mode),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = ObsidianVoid
+                        )
+                    }
+                }
             }
         },
         dismissButton = {

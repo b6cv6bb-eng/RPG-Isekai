@@ -18,10 +18,14 @@ import com.example.data.model.PhysicalTraitOption
 import com.example.data.model.ProtagonistDraft
 import com.example.data.repository.RoomSaveRepository
 import com.example.data.repository.SettingsRepository
+import com.example.game.DialogueSpeaker
+import com.example.game.InteractableType
+import com.example.game.TestWorldViewModel
 import com.example.ui.screens.continuegame.ContinueGameScreen
 import com.example.ui.screens.continuegame.ContinueGameViewModel
 import com.example.ui.screens.creation.CharacterCreationScreen
 import com.example.ui.screens.creation.CharacterCreationViewModel
+import com.example.ui.screens.game.TestWorldScreen
 import com.example.ui.screens.settings.SettingsScreen
 import com.example.ui.screens.settings.SettingsViewModel
 import com.example.ui.screens.tutorial.TutorialScreen
@@ -260,6 +264,7 @@ class AethermarkFlowTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("confirmed_return_menu_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("confirmed_enter_test_button").assertIsDisplayed()
         kotlinx.coroutines.runBlocking {
             assertTrue(repository.hasSavedGames())
             val saved = repository.savedGames.first().first().protagonist
@@ -267,5 +272,84 @@ class AethermarkFlowTest {
             assertEquals(com.example.data.model.HairStyleOption.LONGO_FLUIDO, saved.hairStyle)
             assertEquals(HairColorOption.CARMESIM, saved.hairColor)
         }
+    }
+
+    @Test
+    fun `test mode supports movement, attack, conditional magic, wildcard dialogue and protagonist choices`() {
+        val saveId = kotlinx.coroutines.runBlocking {
+            repository.savePreparedProtagonist(
+                ProtagonistDraft(
+                    firstName = "Kael",
+                    lastName = "Valen",
+                    biography = "Um viajante pronto para explorar Eldoria."
+                )
+            )
+        }
+        val vm = TestWorldViewModel(saveId, repository, GameAudioManager())
+
+        // Test Mode starts with magic enabled
+        assertTrue(vm.uiState.value.hasMagic)
+        val initialMp = vm.uiState.value.mp
+        vm.triggerMagicCast()
+        assertTrue(vm.uiState.value.projectiles.isNotEmpty())
+        assertEquals(initialMp - 12, vm.uiState.value.mp)
+
+        // Attack triggers melee slash animation
+        vm.triggerMeleeAttack()
+        assertTrue(vm.uiState.value.attackAnimSec > 0f)
+
+        // Walk toward Selene NPC using analog joystick vector until nearbyInteractable becomes NPC_SELENE
+        vm.setJoystickInput(0.85f, -0.35f)
+        repeat(30) {
+            vm.stepSimulation(0.04f)
+        }
+        vm.setJoystickInput(0f, 0f)
+        assertEquals(InteractableType.NPC_SELENE, vm.uiState.value.nearbyInteractable)
+
+        composeTestRule.setContent {
+            AethermarkTheme {
+                TestWorldScreen(
+                    viewModel = vm,
+                    onExitTestMode = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Controls visible on screen (Joystick, Wildcard Action, Attack, Conditional Magic)
+        composeTestRule.onNodeWithTag("analog_joystick").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("action_wildcard_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("attack_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("magic_button").assertIsDisplayed()
+
+        // Press Wildcard Action button to start Selene dialogue
+        composeTestRule.onNodeWithTag("action_wildcard_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            vm.uiState.value.activeDialogue?.isTextComplete == true
+        }
+        composeTestRule.waitForIdle()
+
+        // Both well-drawn corner portraits and dialogue box appear
+        composeTestRule.onNodeWithTag("dialogue_box").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dialogue_selene_portrait").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dialogue_protagonist_portrait").assertIsDisplayed()
+
+        // Tap screen to advance to Selene's prompt with protagonist reply choices
+        composeTestRule.onNodeWithTag("dialogue_tap_area").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            vm.uiState.value.activeDialogue?.let {
+                it.isTextComplete && it.node.choices.isNotEmpty()
+            } == true
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("dialogue_choice_0").assertIsDisplayed().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            vm.uiState.value.activeDialogue?.let {
+                it.node.speaker == DialogueSpeaker.PROTAGONIST && it.isTextComplete
+            } == true
+        }
+        composeTestRule.waitForIdle()
+        assertEquals(DialogueSpeaker.PROTAGONIST, vm.uiState.value.activeDialogue?.node?.speaker)
     }
 }

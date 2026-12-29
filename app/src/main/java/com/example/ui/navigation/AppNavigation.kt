@@ -12,11 +12,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.example.data.AppContainer
+import com.example.game.TestWorldViewModel
 import com.example.ui.screens.continuegame.ContinueGameScreen
 import com.example.ui.screens.continuegame.ContinueGameViewModel
 import com.example.ui.screens.creation.CharacterCreationScreen
 import com.example.ui.screens.creation.CharacterCreationViewModel
+import com.example.ui.screens.game.TestWorldScreen
 import com.example.ui.screens.loading.LoadingScreen
 import com.example.ui.screens.loading.LoadingViewModel
 import com.example.ui.screens.menu.MainMenuScreen
@@ -43,6 +46,9 @@ object ContinueGameRoute
 
 @Serializable
 object SettingsRoute
+
+@Serializable
+data class TestWorldRoute(val saveSlotId: Long)
 
 @Composable
 fun AethermarkNavHost(appContainer: AppContainer) {
@@ -145,6 +151,13 @@ fun AethermarkNavHost(appContainer: AppContainer) {
                 onBackToMenu = {
                     appContainer.audioManager.playUiClick()
                     navController.popBackStack()
+                },
+                onEnterTestMode = { saveId ->
+                    appContainer.audioManager.playUiClick(isConfirm = true)
+                    navController.navigate(TestWorldRoute(saveId)) {
+                        popUpTo<MainMenuRoute>()
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -165,6 +178,32 @@ fun AethermarkNavHost(appContainer: AppContainer) {
                         popUpTo<MainMenuRoute>()
                         launchSingleTop = true
                     }
+                },
+                onEnterTestMode = { saveId ->
+                    appContainer.audioManager.playUiClick(isConfirm = true)
+                    navController.navigate(TestWorldRoute(saveId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable<TestWorldRoute> { backStackEntry ->
+            val route: TestWorldRoute = backStackEntry.toRoute()
+            val vm: TestWorldViewModel = viewModel(
+                factory = simpleFactory {
+                    TestWorldViewModel(
+                        saveSlotId = route.saveSlotId,
+                        saveRepository = appContainer.saveRepository,
+                        audioManager = appContainer.audioManager
+                    )
+                }
+            )
+            TestWorldScreen(
+                viewModel = vm,
+                onExitTestMode = {
+                    appContainer.audioManager.playUiClick()
+                    navController.popBackStack()
                 }
             )
         }

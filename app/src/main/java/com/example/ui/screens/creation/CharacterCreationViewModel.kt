@@ -35,6 +35,7 @@ data class CharacterCreationUiState(
     val bioError: Boolean = false,
     val isSaving: Boolean = false,
     val showConfirmedDialog: Boolean = false,
+    val confirmedSaveId: Long? = null,
     val hasUnsavedEdits: Boolean = false
 )
 
@@ -233,11 +234,12 @@ class CharacterCreationViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
-            saveRepository.savePreparedProtagonist(current.draft)
+            val savedId = saveRepository.savePreparedProtagonist(current.draft)
             _uiState.update {
                 it.copy(
                     isSaving = false,
                     showConfirmedDialog = true,
+                    confirmedSaveId = savedId,
                     hasUnsavedEdits = false
                 )
             }

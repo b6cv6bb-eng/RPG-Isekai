@@ -11,6 +11,7 @@ interface SaveRepository {
     val savedGames: Flow<List<SaveSlot>>
     val savedGamesCount: Flow<Int>
     suspend fun hasSavedGames(): Boolean
+    suspend fun getSaveSlotById(id: Long): SaveSlot?
     suspend fun savePreparedProtagonist(protagonist: ProtagonistDraft): Long
     suspend fun deleteSaveSlot(id: Long)
 }
@@ -27,6 +28,9 @@ class RoomSaveRepository(
     override val savedGamesCount: Flow<Int> = saveSlotDao.observeSaveCount()
 
     override suspend fun hasSavedGames(): Boolean = saveSlotDao.getSaveCount() > 0
+
+    override suspend fun getSaveSlotById(id: Long): SaveSlot? =
+        saveSlotDao.getSaveById(id)?.toDomain()
 
     override suspend fun savePreparedProtagonist(protagonist: ProtagonistDraft): Long {
         val entity = SaveSlotEntity.fromProtagonist(protagonist)

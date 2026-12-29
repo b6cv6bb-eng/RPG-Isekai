@@ -106,10 +106,22 @@
     <string name="creation_error_name_required">Informe o nome do protagonista antes de confirmar.</string>
     <string name="creation_error_bio_required">Escreva uma breve descrição do personagem.</string>
     <string name="creation_confirmed_title">Protagonista Validado e Preparado</string>
-    <string name="creation_confirmed_subtitle">Identidade selada no códice inicial. A aventura começará em etapas futuras.</string>
+    <string name="creation_confirmed_subtitle">Identidade selada no códice inicial. Você já pode testar seu protagonista na Clareira de Eldoria!</string>
     <string name="creation_confirmed_return_menu">Retornar ao Menu</string>
     <string name="creation_confirmed_keep_editing">Continuar Editando</string>
+    <string name="action_enter_test_mode">Entrar no Modo Teste</string>
     <string name="creation_discard_title">Descartar Alterações?</string>
     <string name="creation_discard_body">Você ainda não confirmou seu protagonista. Deseja retornar ao menu principal?</string>
     <string name="creation_discard_confirm">Sim, Voltar</string>
+
+    <!-- Test World Gameplay -->
+    <string name="test_world_zone_badge">Clareira de Eldoria • Modo Teste</string>
+    <string name="test_world_exit">Sair do Modo Teste</string>
+    <string name="test_world_action_magic">Magia</string>
+    <string name="test_world_action_attack">Atacar</string>
+    <string name="test_world_action_wildcard">Ação</string>
+    <string name="test_world_dialogue_choose_reply">Escolha a resposta do protagonista</string>
+    <string name="test_world_tap_reveal">Toque na tela para revelar…</string>
+    <string name="test_world_pick_option">Selecione uma resposta acima</string>
+    <string name="test_world_tap_continue">Toque na tela para continuar ▾</string>
 </resources>

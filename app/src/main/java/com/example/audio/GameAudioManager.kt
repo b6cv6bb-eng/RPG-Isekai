@@ -72,37 +72,84 @@ class GameAudioManager {
                     pcm[i] = (wave * env * vol * 0.25 * Short.MAX_VALUE).toInt()
                         .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 }
-
-                val minBuf = AudioTrack.getMinBufferSize(
-                    sampleRate,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT
-                )
-                val track = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_GAME)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setSampleRate(sampleRate)
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(maxOf(minBuf, pcm.size * 2))
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-
-                track.write(pcm, 0, pcm.size)
-                track.play()
-                kotlinx.coroutines.delay(durationMs.toLong() + 30L)
-                track.stop()
-                track.release()
+                playStaticPcm(sampleRate, durationMs, pcm)
             }
         }
+    }
+
+    fun playSwordSlash() {
+        val vol = sfxVolume
+        if (vol <= 0.01f) return
+        playToneSequence(durationMs = 135, startFreq = 420.0, endFreq = 160.0, amp = vol * 0.28)
+    }
+
+    fun playMagicCast() {
+        val vol = sfxVolume
+        if (vol <= 0.01f) return
+        playToneSequence(durationMs = 260, startFreq = 523.25, endFreq = 1046.5, amp = vol * 0.24)
+    }
+
+    fun playDialogueAdvance() {
+        val vol = sfxVolume
+        if (vol <= 0.01f) return
+        playToneSequence(durationMs = 55, startFreq = 698.46, endFreq = 783.99, amp = vol * 0.14)
+    }
+
+    private fun playToneSequence(
+        durationMs: Int,
+        startFreq: Double,
+        endFreq: Double,
+        amp: Double
+    ) {
+        scope.launch {
+            runCatching {
+                val sampleRate = 22050
+                val numSamples = (sampleRate * durationMs) / 1000
+                val pcm = ShortArray(numSamples)
+                var phase = 0.0
+                for (i in 0 until numSamples) {
+                    val progress = i.toDouble() / numSamples.coerceAtLeast(1)
+                    val freq = startFreq + (endFreq - startFreq) * progress
+                    phase += 2.0 * PI * freq / sampleRate
+                    val env = (1.0 - progress) * exp(-progress * 2.2)
+                    val wave = 0.72 * sin(phase) + 0.28 * sin(phase * 1.5)
+                    pcm[i] = (wave * env * amp * Short.MAX_VALUE).toInt()
+                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                }
+                playStaticPcm(sampleRate, durationMs, pcm)
+            }
+        }
+    }
+
+    private suspend fun playStaticPcm(sampleRate: Int, durationMs: Int, pcm: ShortArray) {
+        val minBuf = AudioTrack.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(maxOf(minBuf, pcm.size * 2))
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+
+        track.write(pcm, 0, pcm.size)
+        track.play()
+        kotlinx.coroutines.delay(durationMs.toLong() + 30L)
+        track.stop()
+        track.release()
     }
 
     private fun startAmbient() {

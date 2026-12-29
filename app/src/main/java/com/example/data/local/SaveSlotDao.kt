@@ -17,6 +17,9 @@ interface SaveSlotDao {
     @Query("SELECT COUNT(*) FROM save_slots")
     suspend fun getSaveCount(): Int
 
+    @Query("SELECT * FROM save_slots WHERE id = :id LIMIT 1")
+    suspend fun getSaveById(id: Long): SaveSlotEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSave(save: SaveSlotEntity): Long
 

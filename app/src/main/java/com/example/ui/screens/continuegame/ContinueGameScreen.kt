@@ -80,7 +80,8 @@ import java.util.Locale
 fun ContinueGameScreen(
     viewModel: ContinueGameViewModel,
     onBackToMenu: () -> Unit,
-    onCreateNewCharacter: () -> Unit
+    onCreateNewCharacter: () -> Unit,
+    onEnterTestMode: (Long) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDeleteSlot by remember { mutableStateOf<SaveSlot?>(null) }
@@ -244,8 +245,19 @@ fun ContinueGameScreen(
                 )
             },
             confirmButton = {
+                TextButton(
+                    onClick = {
+                        selectedSlotForInfo = null
+                        onEnterTestMode(slot.id)
+                    },
+                    modifier = Modifier.testTag("continue_enter_test_button")
+                ) {
+                    Text(stringResource(R.string.action_enter_test_mode), color = AstralGoldLight)
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { selectedSlotForInfo = null }) {
-                    Text(stringResource(R.string.action_close), color = AstralGoldLight)
+                    Text(stringResource(R.string.action_close), color = AgedSilver)
                 }
             }
         )
