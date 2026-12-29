@@ -1,10 +1,15 @@
 package com.example.ui.components
 
-import android.content.Context
-import android.opengl.GLES20
-import android.opengl.GLSurfaceView
-import android.opengl.Matrix
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -12,16 +17,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Face
@@ -32,23 +36,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.data.model.GenderOption
 import com.example.data.model.HairStyleOption
@@ -62,19 +73,157 @@ import com.example.ui.theme.ImperialGold
 import com.example.ui.theme.MidnightSlate
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.ParchmentIvory
-import com.example.ui.theme.RunicSlate
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class CameraFocusMode {
     FULL_BODY,
     FACE
+}
+
+private data class Vec3(val x: Float, val y: Float, val z: Float)
+
+private sealed interface Primitive3D {
+    val depthZ: Float
+    fun draw(scope: DrawScope)
+}
+
+private class Sphere3D(
+    val sx: Float,
+    val sy: Float,
+    val rx: Float,
+    val ry: Float,
+    override val depthZ: Float,
+    val baseColor: Color,
+    val highlightColor: Color,
+    val shadowColor: Color,
+    val strokeColor: Color? = null,
+    val strokeWidth: Float = 0f
+) : Primitive3D {
+    override fun draw(scope: DrawScope) {
+        val topLeft = Offset(sx - rx, sy - ry)
+        val size = Size(rx * 2f, ry * 2f)
+        val lightCenter = Offset(sx - rx * 0.34f, sy - ry * 0.38f)
+        scope.drawOval(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to highlightColor,
+                    0.55f to baseColor,
+                    1.0f to shadowColor
+                ),
+                center = lightCenter,
+                radius = maxOf(rx, ry) * 1.45f
+            ),
+            topLeft = topLeft,
+            size = size
+        )
+        if (strokeColor != null && strokeWidth > 0f) {
+            scope.drawOval(
+                color = strokeColor,
+                topLeft = topLeft,
+                size = size,
+                style = Stroke(width = strokeWidth)
+            )
+        }
+    }
+}
+
+private class Capsule3D(
+    val p1: Offset,
+    val p2: Offset,
+    val radius1: Float,
+    val radius2: Float,
+    override val depthZ: Float,
+    val baseColor: Color,
+    val shadowColor: Color,
+    val highlightColor: Color
+) : Primitive3D {
+    override fun draw(scope: DrawScope) {
+        val dx = p2.x - p1.x
+        val dy = p2.y - p1.y
+        val len = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+        val nx = -dy / len
+        val ny = dx / len
+
+        val path = Path().apply {
+            moveTo(p1.x + nx * radius1, p1.y + ny * radius1)
+            lineTo(p2.x + nx * radius2, p2.y + ny * radius2)
+            lineTo(p2.x - nx * radius2, p2.y - ny * radius2)
+            lineTo(p1.x - nx * radius1, p1.y - ny * radius1)
+            close()
+        }
+        scope.drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(highlightColor, baseColor, shadowColor),
+                start = Offset(p1.x - nx * radius1, p1.y - ny * radius1),
+                end = Offset(p1.x + nx * radius1, p1.y + ny * radius1)
+            )
+        )
+        scope.drawCircle(
+            color = baseColor,
+            radius = radius1,
+            center = p1
+        )
+        scope.drawCircle(
+            color = baseColor,
+            radius = radius2,
+            center = p2
+        )
+    }
+}
+
+private class Quad3D(
+    val pts: List<Offset>,
+    override val depthZ: Float,
+    val topColor: Color,
+    val bottomColor: Color,
+    val borderColor: Color? = null
+) : Primitive3D {
+    override fun draw(scope: DrawScope) {
+        if (pts.size < 3) return
+        val path = Path().apply {
+            moveTo(pts[0].x, pts[0].y)
+            for (i in 1 until pts.size) {
+                lineTo(pts[i].x, pts[i].y)
+            }
+            close()
+        }
+        val minY = pts.minOf { it.y }
+        val maxY = pts.maxOf { it.y }.coerceAtLeast(minY + 1f)
+        scope.drawPath(
+            path = path,
+            brush = Brush.verticalGradient(
+                colors = listOf(topColor, bottomColor),
+                startY = minY,
+                endY = maxY
+            )
+        )
+        if (borderColor != null) {
+            scope.drawPath(path = path, color = borderColor, style = Stroke(width = 1.2f))
+        }
+    }
+}
+
+private class Line3D(
+    val start: Offset,
+    val end: Offset,
+    override val depthZ: Float,
+    val color: Color,
+    val width: Float
+) : Primitive3D {
+    override fun draw(scope: DrawScope) {
+        scope.drawLine(
+            color = color,
+            start = start,
+            end = end,
+            strokeWidth = width,
+            cap = StrokeCap.Round
+        )
+    }
 }
 
 @Composable
@@ -84,20 +233,63 @@ fun Character3DViewport(
     onCameraModeChange: (CameraFocusMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var yawDegrees by remember { mutableFloatStateOf(-18f) }
+    var yawDegrees by remember { mutableFloatStateOf(0f) }
+    var pitchDegrees by remember { mutableFloatStateOf(6f) }
     var autoSpin by remember { mutableStateOf(false) }
 
-    val isInspection = LocalInspectionMode.current
+    val infiniteTransition = rememberInfiniteTransition(label = "idle_breath")
+    val breathPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "breath_phase"
+    )
+
+    LaunchedEffect(autoSpin) {
+        if (!autoSpin) return@LaunchedEffect
+        var lastNanos = 0L
+        while (autoSpin) {
+            withFrameNanos { nanos ->
+                if (lastNanos != 0L) {
+                    val dt = ((nanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    yawDegrees = (yawDegrees + dt * 52f) % 360f
+                }
+                lastNanos = nanos
+            }
+        }
+    }
+
+    val animatedZoom by animateFloatAsState(
+        targetValue = if (cameraMode == CameraFocusMode.FACE) 2.28f else 1.0f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "camera_zoom"
+    )
+    val animatedFocusY by animateFloatAsState(
+        targetValue = if (cameraMode == CameraFocusMode.FACE) 0.34f else -0.02f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "camera_focus_y"
+    )
+
+    val normalizedYaw = ((yawDegrees % 360f) + 360f) % 360f
+    val angleLabel = when {
+        normalizedYaw < 35f || normalizedYaw >= 325f -> "Frente"
+        normalizedYaw in 35f..135f -> "Lateral Dir."
+        normalizedYaw in 135f..225f -> "Costas"
+        else -> "Lateral Esq."
+    }
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 Brush.radialGradient(
                     colors = listOf(
-                        protagonist.origin.auraColor.copy(alpha = 0.22f),
-                        Color(0xFF0C101A),
-                        ObsidianVoid
+                        Color(0xFF1A202E),
+                        Color(0xFF10131C),
+                        Color(0xFF090B10)
                     )
                 )
             )
@@ -105,53 +297,24 @@ fun Character3DViewport(
                 detectDragGestures { change, dragAmount ->
                     change.consume()
                     autoSpin = false
-                    yawDegrees = (yawDegrees + dragAmount.x * 0.55f) % 360f
+                    yawDegrees = ((yawDegrees + dragAmount.x * 0.65f) % 360f + 360f) % 360f
+                    pitchDegrees = (pitchDegrees + dragAmount.y * 0.18f).coerceIn(-16f, 22f)
                 }
             }
             .testTag("character_3d_viewport")
     ) {
-        if (isInspection) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                ProtagonistPortrait(protagonist = protagonist, size = 180.dp)
-            }
-        } else {
-            val renderer = remember { Character3DRenderer() }
-            renderer.updateState(
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            draw3DCharacterScene(
                 protagonist = protagonist,
-                targetYaw = yawDegrees,
-                targetCameraMode = cameraMode,
-                autoRotate = autoSpin
-            )
-
-            var glViewRef by remember { mutableStateOf<GLSurfaceView?>(null) }
-
-            DisposableEffect(glViewRef) {
-                onDispose {
-                    glViewRef?.onPause()
-                }
-            }
-
-            AndroidView(
-                factory = { ctx ->
-                    createSafeGLSurfaceView(ctx, renderer).also { glViewRef = it }
-                },
-                update = { view ->
-                    renderer.updateState(
-                        protagonist = protagonist,
-                        targetYaw = yawDegrees,
-                        targetCameraMode = cameraMode,
-                        autoRotate = autoSpin
-                    )
-                    view.requestRender()
-                },
-                modifier = Modifier.fillMaxSize()
+                yawDeg = yawDegrees,
+                pitchDeg = pitchDegrees,
+                zoom = animatedZoom,
+                focusY = animatedFocusY,
+                breathPhase = breathPhase
             )
         }
 
-        // Top-left subtle identity & rotation hint
+        // Top-left live character name & orientation readout
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -168,16 +331,39 @@ fun Character3DViewport(
                 style = MaterialTheme.typography.bodySmall,
                 color = AgedSilver
             )
+            Text(
+                text = "$angleLabel (${normalizedYaw.toInt()}°)",
+                style = MaterialTheme.typography.labelSmall,
+                color = AstralTeal,
+                modifier = Modifier.testTag("camera_angle_readout")
+            )
         }
 
-        // Top-right 360 spin / reset buttons
-        Row(
+        // Right-edge vertical rotation controls rail (no overlap with top-left title or bottom zoom chips)
+        Column(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .align(Alignment.CenterEnd)
+                .padding(end = 4.dp)
+                .background(
+                    color = MidnightSlate.copy(alpha = 0.68f),
+                    shape = RoundedCornerShape(10.dp)
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            IconButton(
+                onClick = {
+                    autoSpin = false
+                    yawDegrees = ((yawDegrees - 45f) % 360f + 360f) % 360f
+                },
+                modifier = Modifier.testTag("rotate_left_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.RotateLeft,
+                    contentDescription = "Girar para esquerda",
+                    tint = ParchmentIvory,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             IconButton(
                 onClick = { autoSpin = !autoSpin },
                 modifier = Modifier.testTag("toggle_auto_spin_button")
@@ -185,14 +371,29 @@ fun Character3DViewport(
                 Icon(
                     imageVector = Icons.Filled.Autorenew,
                     contentDescription = "Girar automaticamente",
-                    tint = if (autoSpin) AstralTeal else AgedSilver,
+                    tint = if (autoSpin) AstralTeal else ParchmentIvory,
                     modifier = Modifier.size(20.dp)
                 )
             }
             IconButton(
                 onClick = {
                     autoSpin = false
-                    yawDegrees = -18f
+                    yawDegrees = ((yawDegrees + 45f) % 360f + 360f) % 360f
+                },
+                modifier = Modifier.testTag("rotate_right_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.RotateRight,
+                    contentDescription = "Girar para direita",
+                    tint = ParchmentIvory,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    autoSpin = false
+                    yawDegrees = 0f
+                    pitchDegrees = 6f
                 },
                 modifier = Modifier.testTag("reset_rotation_button")
             ) {
@@ -200,18 +401,18 @@ fun Character3DViewport(
                     imageVector = Icons.Filled.Refresh,
                     contentDescription = "Resetar ângulo",
                     tint = AgedSilver,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
 
-        // Bottom HUD: Full Body / Face Zoom Switch + Drag Hint
+        // Bottom HUD: Full Body / Face Zoom buttons
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -235,7 +436,9 @@ fun Character3DViewport(
                 text = stringResource(R.string.creation_rotate_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = AgedSilver.copy(alpha = 0.85f),
-                modifier = Modifier.padding(start = 8.dp)
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                maxLines = 2,
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -244,7 +447,7 @@ fun Character3DViewport(
 @Composable
 private fun CameraPresetChip(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     testTag: String
@@ -257,10 +460,10 @@ private fun CameraPresetChip(
             .clickable(onClick = onClick)
             .testTag(testTag),
         shape = shape,
-        color = if (selected) ImperialGold.copy(alpha = 0.22f) else MidnightSlate.copy(alpha = 0.84f),
+        color = if (selected) ImperialGold.copy(alpha = 0.26f) else MidnightSlate.copy(alpha = 0.88f),
         border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) ImperialGold else BrassHairline
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) AstralGoldLight else BrassHairline
         )
     ) {
         Row(
@@ -283,837 +486,669 @@ private fun CameraPresetChip(
     }
 }
 
-private fun createSafeGLSurfaceView(
-    context: Context,
-    renderer: Character3DRenderer
-): GLSurfaceView {
-    return GLSurfaceView(context).apply {
-        setEGLContextClientVersion(2)
-        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-        holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
-        setZOrderOnTop(false)
-        setRenderer(renderer)
-        renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+private fun DrawScope.draw3DCharacterScene(
+    protagonist: ProtagonistDraft,
+    yawDeg: Float,
+    pitchDeg: Float,
+    zoom: Float,
+    focusY: Float,
+    breathPhase: Float
+) {
+    val yaw = (yawDeg * PI / 180.0).toFloat()
+    val pitch = (pitchDeg * PI / 180.0).toFloat()
+    val cosY = cos(yaw)
+    val sinY = sin(yaw)
+    val cosP = cos(pitch)
+    val sinP = sin(pitch)
+
+    val heightScale = 0.90f + ((protagonist.heightCm - 150f) / 55f) * 0.20f
+    val breath = sin(breathPhase) * 0.008f
+
+    val baseScale = minOf(size.width * 0.52f, size.height * 0.58f) * zoom
+    val centerX = size.width * 0.5f
+    val centerY = size.height * 0.56f
+    val cameraDist = 3.6f
+
+    fun transform(p: Vec3): Vec3 {
+        val sx = p.x
+        val sy = (p.y * heightScale) - focusY
+        val sz = p.z
+        val rx = sx * cosY + sz * sinY
+        val rz1 = -sx * sinY + sz * cosY
+        val ry = sy * cosP - rz1 * sinP
+        val rz = sy * sinP + rz1 * cosP
+        return Vec3(rx, ry, rz)
     }
-}
 
-private class Character3DRenderer : GLSurfaceView.Renderer {
-    @Volatile
-    private var draft: ProtagonistDraft = ProtagonistDraft()
+    fun project(v: Vec3): Pair<Offset, Float> {
+        val persp = cameraDist / (cameraDist - v.z).coerceAtLeast(0.6f)
+        val px = centerX + v.x * baseScale * persp
+        val py = centerY - v.y * baseScale * persp
+        return Offset(px, py) to persp
+    }
 
-    @Volatile
-    private var targetYawDeg: Float = -18f
+    fun shade(c: Color, factor: Float): Color =
+        if (factor >= 1f) lerp(c, Color.White, (factor - 1f).coerceIn(0f, 0.45f))
+        else lerp(c, Color.Black, (1f - factor).coerceIn(0f, 0.65f))
 
-    @Volatile
-    private var cameraMode: CameraFocusMode = CameraFocusMode.FULL_BODY
+    val primitives = mutableListOf<Primitive3D>()
 
-    @Volatile
-    private var autoSpin: Boolean = false
-
-    private var currentYawDeg = -18f
-    private var currentCamDist = 3.35f
-    private var currentCamY = 0.96f
-    private var timeSec = 0f
-
-    private val projectionMatrix = FloatArray(16)
-    private val viewMatrix = FloatArray(16)
-    private val modelMatrix = FloatArray(16)
-    private val mvpMatrix = FloatArray(16)
-    private val mvMatrix = FloatArray(16)
-
-    private var program = 0
-    private var posHandle = 0
-    private var normalHandle = 0
-    private var mvpHandle = 0
-    private var mvHandle = 0
-    private var colorHandle = 0
-    private var emitHandle = 0
-
-    private lateinit var sphereMesh: Mesh3D
-    private lateinit var cylinderMesh: Mesh3D
-    private lateinit var boxMesh: Mesh3D
-    private lateinit var ringMesh: Mesh3D
-
-    fun updateState(
-        protagonist: ProtagonistDraft,
-        targetYaw: Float,
-        targetCameraMode: CameraFocusMode,
-        autoRotate: Boolean
+    fun addSphere(
+        pos: Vec3,
+        rx: Float,
+        ry: Float,
+        base: Color,
+        highlightColor: Color = shade(base, 1.24f),
+        shadowColor: Color = shade(base, 0.62f),
+        strokeColor: Color? = null,
+        strokeWidth: Float = 0f,
+        zBias: Float = 0f
     ) {
-        draft = protagonist
-        targetYawDeg = targetYaw
-        cameraMode = targetCameraMode
-        autoSpin = autoRotate
+        val tv = transform(pos)
+        val (pt, persp) = project(tv)
+        primitives += Sphere3D(
+            sx = pt.x,
+            sy = pt.y,
+            rx = rx * baseScale * persp,
+            ry = ry * heightScale * baseScale * persp,
+            depthZ = tv.z + zBias,
+            baseColor = base,
+            highlightColor = highlightColor,
+            shadowColor = shadowColor,
+            strokeColor = strokeColor,
+            strokeWidth = strokeWidth
+        )
     }
 
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(0.03f, 0.04f, 0.07f, 0f)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-
-        val vs = compileShader(GLES20.GL_VERTEX_SHADER, VERTEX_SHADER)
-        val fs = compileShader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT_SHADER)
-        program = GLES20.glCreateProgram().also {
-            GLES20.glAttachShader(it, vs)
-            GLES20.glAttachShader(it, fs)
-            GLES20.glLinkProgram(it)
-        }
-
-        posHandle = GLES20.glGetAttribLocation(program, "aPosition")
-        normalHandle = GLES20.glGetAttribLocation(program, "aNormal")
-        mvpHandle = GLES20.glGetUniformLocation(program, "uMVPMatrix")
-        mvHandle = GLES20.glGetUniformLocation(program, "uMVMatrix")
-        colorHandle = GLES20.glGetUniformLocation(program, "uColor")
-        emitHandle = GLES20.glGetUniformLocation(program, "uEmission")
-
-        sphereMesh = createSphereMesh(stacks = 14, slices = 20)
-        cylinderMesh = createCylinderMesh(slices = 18)
-        boxMesh = createBoxMesh()
-        ringMesh = createRingMesh(segments = 42, innerR = 0.88f, outerR = 1.0f)
+    fun addCapsule(
+        a: Vec3,
+        b: Vec3,
+        r1: Float,
+        r2: Float = r1,
+        base: Color,
+        zBias: Float = 0f
+    ) {
+        val ta = transform(a)
+        val tb = transform(b)
+        val (pa, perspA) = project(ta)
+        val (pb, perspB) = project(tb)
+        primitives += Capsule3D(
+            p1 = pa,
+            p2 = pb,
+            radius1 = r1 * baseScale * perspA,
+            radius2 = r2 * baseScale * perspB,
+            depthZ = (ta.z + tb.z) * 0.5f + zBias,
+            baseColor = base,
+            shadowColor = shade(base, 0.65f),
+            highlightColor = shade(base, 1.18f)
+        )
     }
 
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0, 0, width, height)
-        val ratio = width.toFloat() / maxOf(1, height).toFloat()
-        Matrix.perspectiveM(projectionMatrix, 0, 38f, ratio, 0.2f, 20f)
+    fun addQuad(
+        corners: List<Vec3>,
+        topColor: Color,
+        bottomColor: Color = shade(topColor, 0.72f),
+        borderColor: Color? = null,
+        zBias: Float = 0f
+    ) {
+        val transformed = corners.map { transform(it) }
+        val avgZ = transformed.map { it.z }.average().toFloat() + zBias
+        val pts = transformed.map { project(it).first }
+        primitives += Quad3D(
+            pts = pts,
+            depthZ = avgZ,
+            topColor = topColor,
+            bottomColor = bottomColor,
+            borderColor = borderColor
+        )
     }
 
-    override fun onDrawFrame(gl: GL10?) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        GLES20.glUseProgram(program)
-
-        timeSec += 0.016f
-        val activeDraft = draft
-
-        if (autoSpin) {
-            targetYawDeg = (targetYawDeg + 0.65f) % 360f
-        }
-        currentYawDeg += (targetYawDeg - currentYawDeg) * 0.16f
-
-        val heightScale = 0.88f + ((activeDraft.heightCm - 150f) / 55f) * 0.22f
-        val headY = 1.62f * heightScale
-
-        val desiredDist = if (cameraMode == CameraFocusMode.FACE) 1.18f else 3.25f
-        val desiredY = if (cameraMode == CameraFocusMode.FACE) headY - 0.04f else 0.94f * heightScale
-        currentCamDist += (desiredDist - currentCamDist) * 0.14f
-        currentCamY += (desiredY - currentCamY) * 0.14f
-
-        Matrix.setLookAtM(
-            viewMatrix,
-            0,
-            0f, currentCamY + 0.08f, currentCamDist,
-            0f, currentCamY, 0f,
-            0f, 1f, 0f
+    fun addLine(
+        a: Vec3,
+        b: Vec3,
+        color: Color,
+        widthDp: Float,
+        zBias: Float = 0f
+    ) {
+        val ta = transform(a)
+        val tb = transform(b)
+        val (pa, persp) = project(ta)
+        val (pb, _) = project(tb)
+        primitives += Line3D(
+            start = pa,
+            end = pb,
+            depthZ = (ta.z + tb.z) * 0.5f + zBias,
+            color = color,
+            width = widthDp.dp.toPx() * persp * zoom.coerceAtMost(1.8f)
         )
+    }
 
-        val breath = sin(timeSec * 2.1f) * 0.008f
-        val yawRad = currentYawDeg
+    // Studio Shadow & Pedestal Ring beneath boots
+    val floorPt = project(transform(Vec3(0f, -0.58f, 0f)))
+    if (zoom < 1.5f) {
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.Black.copy(alpha = 0.68f), Color.Transparent),
+                center = floorPt.first,
+                radius = 0.36f * baseScale * floorPt.second
+            ),
+            topLeft = Offset(
+                floorPt.first.x - 0.36f * baseScale * floorPt.second,
+                floorPt.first.y - 0.08f * baseScale * floorPt.second
+            ),
+            size = Size(
+                0.72f * baseScale * floorPt.second,
+                0.16f * baseScale * floorPt.second
+            )
+        )
+        drawOval(
+            color = ImperialGold.copy(alpha = 0.35f),
+            topLeft = Offset(
+                floorPt.first.x - 0.32f * baseScale * floorPt.second,
+                floorPt.first.y - 0.06f * baseScale * floorPt.second
+            ),
+            size = Size(
+                0.64f * baseScale * floorPt.second,
+                0.12f * baseScale * floorPt.second
+            ),
+            style = Stroke(width = 1.4.dp.toPx())
+        )
+    }
 
-        // 1. Glowing Astral Pedestal on floor
-        drawPedestal(activeDraft, yawRad)
+    // Colors matching the user's bald chibi adventurer reference image
+    val skin = protagonist.skinTone.color
+    val skinHi = lerp(skin, Color.White, 0.25f)
+    val skinSh = protagonist.skinTone.shadowColor
+    val hair = protagonist.hairColor.color
+    val hairHi = protagonist.hairColor.highlightColor
+    val eyeColor = protagonist.eyeColor.color
+    val tunicColor = Color(0xFFD6C9B8)
+    val cloakColor = Color(0xFF5D6F57)
+    val cloakDark = Color(0xFF3E4C3A)
+    val beltColor = Color(0xFF5A3B2E)
+    val buckleColor = Color(0xFFA7AFB8)
+    val pantsColor = Color(0xFF382C29)
+    val bootColor = Color(0xFF4F3229)
 
-        // 2. Character Root Transform (scale height + rotation)
-        val isMale = activeDraft.gender == GenderOption.MASCULINO
-        val isFemale = activeDraft.gender == GenderOption.FEMININO
-        val isAthletic = PhysicalTraitOption.PORTE_ATLETICO in activeDraft.physicalTraits
+    val isMale = protagonist.gender == GenderOption.MASCULINO
+    val isFemale = protagonist.gender == GenderOption.FEMININO
+    val isAthletic = PhysicalTraitOption.PORTE_ATLETICO in protagonist.physicalTraits
+    val shoulderSpan = when {
+        isMale -> 0.165f
+        isFemale -> 0.145f
+        else -> 0.155f
+    } * (if (isAthletic) 1.09f else 1f)
 
-        val shoulderW = when {
-            isMale -> 0.23f
-            isFemale -> 0.185f
-            else -> 0.205f
-        } * (if (isAthletic) 1.10f else 1f)
+    // 1. Boots & Trousers (bottom = -0.56)
+    val legX = 0.072f
+    for (side in listOf(-1f, 1f)) {
+        // Upper leg / trouser
+        addCapsule(
+            a = Vec3(side * legX, -0.22f, 0f),
+            b = Vec3(side * legX, -0.37f, 0f),
+            r1 = 0.052f, r2 = 0.048f,
+            base = pantsColor
+        )
+        // Boot shaft
+        addCapsule(
+            a = Vec3(side * legX, -0.38f, 0f),
+            b = Vec3(side * legX, -0.52f, 0f),
+            r1 = 0.048f, r2 = 0.045f,
+            base = bootColor
+        )
+        // Boot cuff
+        addSphere(
+            pos = Vec3(side * legX, -0.38f, 0f),
+            rx = 0.056f, ry = 0.024f,
+            base = shade(bootColor, 1.12f),
+            zBias = 0.01f
+        )
+        // Boot toe
+        addSphere(
+            pos = Vec3(side * legX, -0.535f, 0.032f),
+            rx = 0.048f, ry = 0.028f,
+            base = bootColor,
+            zBias = 0.01f
+        )
+    }
 
-        val waistW = when {
-            isMale -> 0.145f
-            isFemale -> 0.118f
-            else -> 0.132f
+    // 2. Flowing Sage-Green Cloak (Back drape & Mantle)
+    addQuad(
+        corners = listOf(
+            Vec3(-shoulderSpan * 0.95f, 0.06f + breath, -0.075f),
+            Vec3(shoulderSpan * 0.95f, 0.06f + breath, -0.075f),
+            Vec3(shoulderSpan * 1.25f, -0.40f, -0.135f),
+            Vec3(-shoulderSpan * 1.25f, -0.40f, -0.135f)
+        ),
+        topColor = cloakColor,
+        bottomColor = cloakDark,
+        borderColor = shade(cloakDark, 0.8f)
+    )
+    // Cloak inner shadow side panels so it looks full in 3/4 view
+    for (side in listOf(-1f, 1f)) {
+        addQuad(
+            corners = listOf(
+                Vec3(side * shoulderSpan * 0.88f, 0.06f + breath, -0.03f),
+                Vec3(side * shoulderSpan * 0.95f, 0.06f + breath, -0.075f),
+                Vec3(side * shoulderSpan * 1.25f, -0.40f, -0.135f),
+                Vec3(side * shoulderSpan * 1.05f, -0.38f, -0.04f)
+            ),
+            topColor = shade(cloakColor, 0.9f),
+            bottomColor = cloakDark
+        )
+    }
+
+    // 3. Torso Tunic + Belt + Buckle
+    addCapsule(
+        a = Vec3(0f, 0.04f + breath, 0f),
+        b = Vec3(0f, -0.20f + breath, 0f),
+        r1 = shoulderSpan * 0.78f,
+        r2 = shoulderSpan * 0.86f,
+        base = tunicColor
+    )
+    // Tunic skirt hem
+    addSphere(
+        pos = Vec3(0f, -0.20f + breath, 0f),
+        rx = shoulderSpan * 0.90f,
+        ry = 0.06f,
+        base = shade(tunicColor, 0.94f)
+    )
+    // V-neck collar detail
+    addLine(
+        a = Vec3(-0.022f, 0.09f + breath, 0.105f),
+        b = Vec3(0f, 0.035f + breath, 0.115f),
+        color = shade(tunicColor, 0.6f),
+        widthDp = 1.6f,
+        zBias = 0.02f
+    )
+    addLine(
+        a = Vec3(0.022f, 0.09f + breath, 0.105f),
+        b = Vec3(0f, 0.035f + breath, 0.115f),
+        color = shade(tunicColor, 0.6f),
+        widthDp = 1.6f,
+        zBias = 0.02f
+    )
+    // Brown Leather Belt wrapping 360° around the waist
+    val beltRx = shoulderSpan * 0.80f
+    val beltRz = shoulderSpan * 0.68f
+    addCapsule(
+        a = Vec3(-beltRx, -0.13f + breath, beltRz),
+        b = Vec3(beltRx, -0.13f + breath, beltRz),
+        r1 = 0.026f, r2 = 0.026f,
+        base = beltColor,
+        zBias = 0.02f
+    )
+    addCapsule(
+        a = Vec3(-beltRx, -0.13f + breath, -beltRz),
+        b = Vec3(beltRx, -0.13f + breath, -beltRz),
+        r1 = 0.026f, r2 = 0.026f,
+        base = shade(beltColor, 0.85f),
+        zBias = -0.01f
+    )
+    for (side in listOf(-1f, 1f)) {
+        addCapsule(
+            a = Vec3(side * beltRx, -0.13f + breath, -beltRz),
+            b = Vec3(side * beltRx, -0.13f + breath, beltRz),
+            r1 = 0.026f, r2 = 0.026f,
+            base = shade(beltColor, 0.92f),
+            zBias = 0.005f
+        )
+    }
+    // Silver Belt Buckle
+    addSphere(
+        pos = Vec3(0f, -0.13f + breath, beltRz + 0.024f),
+        rx = 0.036f, ry = 0.028f,
+        base = buckleColor,
+        strokeColor = shade(buckleColor, 0.55f),
+        strokeWidth = 1.6f,
+        zBias = 0.03f
+    )
+
+    // Cloak shoulder mantle + rounded front collar folds framing the V-neck tunic
+    addSphere(
+        pos = Vec3(0f, 0.085f + breath, -0.015f),
+        rx = shoulderSpan * 0.96f,
+        ry = 0.052f,
+        base = cloakColor,
+        zBias = 0.015f
+    )
+    for (side in listOf(-1f, 1f)) {
+        addCapsule(
+            a = Vec3(side * shoulderSpan * 0.82f, 0.082f + breath, 0.01f),
+            b = Vec3(side * 0.048f, 0.075f + breath, 0.085f),
+            r1 = 0.032f, r2 = 0.026f,
+            base = cloakColor,
+            zBias = 0.02f
+        )
+    }
+
+    // 4. Arms, Leather Bracers & Hands
+    for (side in listOf(-1f, 1f)) {
+        val sh = Vec3(side * shoulderSpan, 0.055f + breath, 0f)
+        val el = Vec3(side * (shoulderSpan + 0.055f), -0.075f + breath, 0.01f)
+        val wr = Vec3(side * (shoulderSpan + 0.095f), -0.195f + breath, 0.025f)
+        val hand = Vec3(side * (shoulderSpan + 0.105f), -0.245f + breath, 0.032f)
+
+        // Tunic sleeve
+        addCapsule(sh, el, 0.044f, 0.042f, tunicColor)
+        // Leather bracer
+        addCapsule(el, wr, 0.043f, 0.038f, beltColor, zBias = 0.005f)
+        // Hand
+        addSphere(hand, 0.034f, 0.040f, skin, skinHi, skinSh)
+    }
+
+    // 5. Neck (+ optional neck seal tattoo)
+    addCapsule(
+        a = Vec3(0f, 0.08f + breath, 0f),
+        b = Vec3(0f, 0.145f + breath, 0f),
+        r1 = 0.055f, r2 = 0.052f,
+        base = skinSh
+    )
+    if (PhysicalTraitOption.TATUAGEM_ANTIGA in protagonist.physicalTraits) {
+        addLine(
+            a = Vec3(-0.035f, 0.115f + breath, 0.052f),
+            b = Vec3(0.035f, 0.115f + breath, 0.052f),
+            color = AstralTeal,
+            widthDp = 2.0f,
+            zBias = 0.02f
+        )
+    }
+
+    // 6. Chibi Head (smooth bald dome by default!)
+    val headCenter = Vec3(0f, 0.34f + breath, 0.005f)
+    val headRx = if (isMale) 0.245f else 0.236f
+    val headRy = 0.230f
+
+    addSphere(
+        pos = headCenter,
+        rx = headRx,
+        ry = headRy,
+        base = skin,
+        highlightColor = skinHi,
+        shadowColor = skinSh
+    )
+
+    // Ears (Rounded or Elven Pointed)
+    for (side in listOf(-1f, 1f)) {
+        if (PhysicalTraitOption.ORELHAS_ELFICAS in protagonist.physicalTraits) {
+            addQuad(
+                corners = listOf(
+                    Vec3(side * (headRx - 0.02f), headCenter.y + 0.02f, -0.01f),
+                    Vec3(side * (headRx + 0.11f), headCenter.y + 0.07f, -0.03f),
+                    Vec3(side * (headRx - 0.01f), headCenter.y - 0.05f, 0.01f)
+                ),
+                topColor = skin,
+                bottomColor = skinSh,
+                zBias = -0.01f
+            )
+        } else {
+            addSphere(
+                pos = Vec3(side * (headRx + 0.018f), headCenter.y - 0.02f, -0.015f),
+                rx = 0.044f,
+                ry = 0.052f,
+                base = skin,
+                highlightColor = skinHi,
+                shadowColor = skinSh,
+                zBias = -0.015f
+            )
         }
+    }
 
-        val hipW = when {
-            isMale -> 0.155f
-            isFemale -> 0.17f
-            else -> 0.158f
-        }
+    // 7. Facial Features (rendered relative to head front Z = +0.23)
+    val faceZ = 0.228f
+    val eyeY = headCenter.y - 0.015f
+    val eyeX = 0.088f
+    val astralEyes = PhysicalTraitOption.OLHAR_ASTRAL in protagonist.physicalTraits
 
-        val skin = activeDraft.skinTone.color
-        val hair = activeDraft.hairColor.color
-        val eye = activeDraft.eyeColor.color
-        val aura = activeDraft.origin.auraColor
-        val tunicColor = Color(0xFF1F273D)
-        val leatherColor = Color(0xFF3E2B22)
-        val trouserColor = Color(0xFF161A26)
-        val goldColor = ImperialGold
+    for (side in listOf(-1f, 1f)) {
+        val ex = side * eyeX
+        // Eye iris / pupil
+        addSphere(
+            pos = Vec3(ex, eyeY, faceZ),
+            rx = 0.023f,
+            ry = if (isFemale) 0.030f else 0.027f,
+            base = eyeColor,
+            highlightColor = if (astralEyes) AstralTeal else lerp(eyeColor, Color.White, 0.25f),
+            shadowColor = shade(eyeColor, 0.55f),
+            strokeColor = if (astralEyes) AstralGoldLight else null,
+            strokeWidth = if (astralEyes) 2.0f else 0f,
+            zBias = 0.02f
+        )
+        // Eye white catchlight
+        addSphere(
+            pos = Vec3(ex - 0.007f, eyeY + 0.011f, faceZ + 0.012f),
+            rx = 0.008f,
+            ry = 0.008f,
+            base = Color.White,
+            highlightColor = Color.White,
+            shadowColor = Color.White,
+            zBias = 0.035f
+        )
+        // Arched Eyebrow
+        addLine(
+            a = Vec3(ex - side * 0.022f, eyeY + 0.058f, faceZ - 0.005f),
+            b = Vec3(ex + side * 0.022f, eyeY + 0.050f, faceZ - 0.012f),
+            color = Color(0xFF2B221E),
+            widthDp = if (isMale) 3.2f else 2.4f,
+            zBias = 0.025f
+        )
+    }
 
-        // Legs & Boots
-        val legX = hipW * 0.56f
+    // Subtle Nose & Mouth
+    addLine(
+        a = Vec3(-0.024f, headCenter.y - 0.105f, faceZ - 0.012f),
+        b = Vec3(0.024f, headCenter.y - 0.105f, faceZ - 0.012f),
+        color = shade(skinSh, 0.78f),
+        widthDp = 1.6f,
+        zBias = 0.02f
+    )
+
+    // Freckles
+    if (PhysicalTraitOption.SARDAS in protagonist.physicalTraits) {
         for (side in listOf(-1f, 1f)) {
-            // Boot
-            drawPart(
-                mesh = cylinderMesh,
-                tx = side * legX, ty = 0.21f * heightScale, tz = 0.01f,
-                sx = 0.062f, sy = 0.42f * heightScale, sz = 0.068f,
-                rx = 0f, ry = yawRad, rz = side * -1.8f,
-                color = leatherColor
-            )
-            // Foot tip
-            drawPart(
-                mesh = boxMesh,
-                tx = side * legX, ty = 0.04f * heightScale, tz = 0.045f,
-                sx = 0.072f, sy = 0.07f, sz = 0.13f,
-                rx = 0f, ry = yawRad, rz = 0f,
-                color = leatherColor
-            )
-            // Upper leg
-            drawPart(
-                mesh = cylinderMesh,
-                tx = side * legX, ty = 0.62f * heightScale, tz = 0f,
-                sx = 0.074f, sy = 0.44f * heightScale, sz = 0.076f,
-                rx = 0f, ry = yawRad, rz = side * -2.2f,
-                color = trouserColor
-            )
-        }
-
-        // Hips & Belt
-        drawPart(
-            mesh = sphereMesh,
-            tx = 0f, ty = 0.86f * heightScale, tz = 0f,
-            sx = hipW, sy = 0.11f * heightScale, sz = 0.115f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = trouserColor
-        )
-        drawPart(
-            mesh = cylinderMesh,
-            tx = 0f, ty = 0.93f * heightScale + breath, tz = 0f,
-            sx = waistW * 1.05f, sy = 0.065f * heightScale, sz = 0.11f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = leatherColor
-        )
-        // Belt buckle
-        drawPart(
-            mesh = boxMesh,
-            tx = 0f, ty = 0.93f * heightScale + breath, tz = 0.112f,
-            sx = 0.055f, sy = 0.05f, sz = 0.02f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = goldColor,
-            emission = 0.2f
-        )
-
-        // Torso & Chest Tunic
-        drawPart(
-            mesh = cylinderMesh,
-            tx = 0f, ty = 1.15f * heightScale + breath, tz = 0f,
-            sx = shoulderW * 0.84f, sy = 0.42f * heightScale, sz = 0.125f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = tunicColor
-        )
-        // Chestplate / Vest accent
-        drawPart(
-            mesh = sphereMesh,
-            tx = 0f, ty = 1.24f * heightScale + breath, tz = 0.02f,
-            sx = shoulderW * 0.86f, sy = 0.16f * heightScale, sz = 0.128f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = Color(0xFF2B3552)
-        )
-        // Origin chest crest gem
-        drawPart(
-            mesh = sphereMesh,
-            tx = 0f, ty = 1.26f * heightScale + breath, tz = 0.145f,
-            sx = 0.026f, sy = 0.032f, sz = 0.015f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = aura,
-            emission = 0.65f
-        )
-
-        // Isekai Traveler Cloak (back cape + shoulder mantle)
-        drawPart(
-            mesh = boxMesh,
-            tx = 0f, ty = 1.01f * heightScale + breath, tz = -0.11f,
-            sx = shoulderW * 1.92f, sy = 0.68f * heightScale, sz = 0.035f,
-            rx = 7f, ry = yawRad, rz = 0f,
-            color = Color(0xFF1A2236)
-        )
-        // Golden cloak collar trim
-        drawPart(
-            mesh = cylinderMesh,
-            tx = 0f, ty = 1.37f * heightScale + breath, tz = -0.01f,
-            sx = shoulderW * 0.72f, sy = 0.04f, sz = 0.135f,
-            rx = 8f, ry = yawRad, rz = 0f,
-            color = goldColor,
-            emission = 0.18f
-        )
-
-        // Arms & Hands
-        for (side in listOf(-1f, 1f)) {
-            val shX = side * (shoulderW + 0.025f)
-            // Shoulder pauldron
-            drawPart(
-                mesh = sphereMesh,
-                tx = shX, ty = 1.32f * heightScale + breath, tz = 0f,
-                sx = 0.072f, sy = 0.068f, sz = 0.072f,
-                rx = 0f, ry = yawRad, rz = 0f,
-                color = Color(0xFF2B3552)
-            )
-            // Upper arm
-            drawPart(
-                mesh = cylinderMesh,
-                tx = shX + side * 0.03f, ty = 1.15f * heightScale + breath, tz = 0f,
-                sx = 0.048f, sy = 0.28f * heightScale, sz = 0.048f,
-                rx = 0f, ry = yawRad, rz = side * 9f,
-                color = tunicColor
-            )
-            // Forearm / gauntlet
-            drawPart(
-                mesh = cylinderMesh,
-                tx = shX + side * 0.06f, ty = 0.91f * heightScale + breath, tz = 0.03f,
-                sx = 0.042f, sy = 0.25f * heightScale, sz = 0.042f,
-                rx = -10f, ry = yawRad, rz = side * 5f,
-                color = leatherColor
-            )
-            // Hand
-            drawPart(
-                mesh = sphereMesh,
-                tx = shX + side * 0.065f, ty = 0.77f * heightScale + breath, tz = 0.055f,
-                sx = 0.035f, sy = 0.042f, sz = 0.035f,
-                rx = 0f, ry = yawRad, rz = 0f,
-                color = skin
-            )
-        }
-
-        // Neck
-        drawPart(
-            mesh = cylinderMesh,
-            tx = 0f, ty = 1.44f * heightScale + breath, tz = 0f,
-            sx = if (isMale) 0.055f else 0.046f,
-            sy = 0.12f * heightScale,
-            sz = 0.052f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = skin
-        )
-        if (PhysicalTraitOption.TATUAGEM_ANTIGA in activeDraft.physicalTraits) {
-            drawPart(
-                mesh = cylinderMesh,
-                tx = 0f, ty = 1.43f * heightScale + breath, tz = 0.005f,
-                sx = 0.058f, sy = 0.02f, sz = 0.058f,
-                rx = 0f, ry = yawRad, rz = 0f,
-                color = AstralTeal,
-                emission = 0.75f
-            )
-        }
-
-        // Head
-        val hCenterY = headY + breath
-        drawPart(
-            mesh = sphereMesh,
-            tx = 0f, ty = hCenterY, tz = 0f,
-            sx = if (isMale) 0.112f else 0.105f,
-            sy = 0.132f,
-            sz = 0.116f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = skin
-        )
-        // Subtle jawline / nose bridge
-        drawPart(
-            mesh = boxMesh,
-            tx = 0f, ty = hCenterY - 0.01f, tz = 0.112f,
-            sx = 0.018f, sy = 0.035f, sz = 0.022f,
-            rx = -8f, ry = yawRad, rz = 0f,
-            color = skin
-        )
-
-        // Ears (or Elven pointed ears)
-        val earOffset = if (isMale) 0.114f else 0.106f
-        for (side in listOf(-1f, 1f)) {
-            if (PhysicalTraitOption.ORELHAS_ELFICAS in activeDraft.physicalTraits) {
-                drawPart(
-                    mesh = boxMesh,
-                    tx = side * (earOffset + 0.032f), ty = hCenterY + 0.015f, tz = -0.01f,
-                    sx = 0.075f, sy = 0.022f, sz = 0.018f,
-                    rx = 0f, ry = yawRad, rz = side * 22f,
-                    color = skin
-                )
-            } else {
-                drawPart(
-                    mesh = sphereMesh,
-                    tx = side * earOffset, ty = hCenterY - 0.005f, tz = 0f,
-                    sx = 0.018f, sy = 0.032f, sz = 0.022f,
-                    rx = 0f, ry = yawRad, rz = 0f,
-                    color = skin
+            for (dx in listOf(0.08f, 0.105f, 0.125f)) {
+                addSphere(
+                    pos = Vec3(side * dx, eyeY - 0.042f, faceZ - 0.015f),
+                    rx = 0.005f, ry = 0.005f,
+                    base = shade(skinSh, 0.7f),
+                    zBias = 0.025f
                 )
             }
         }
-
-        // Eyes & Brows
-        val eyeZ = 0.102f
-        val eyeY = hCenterY + 0.012f
-        val astralEyes = PhysicalTraitOption.OLHAR_ASTRAL in activeDraft.physicalTraits
-        for (side in listOf(-1f, 1f)) {
-            val ex = side * 0.041f
-            // Sclera
-            drawPart(
-                mesh = sphereMesh,
-                tx = ex, ty = eyeY, tz = eyeZ,
-                sx = 0.019f, sy = 0.014f, sz = 0.012f,
-                rx = 0f, ry = yawRad, rz = 0f,
-                color = Color(0xFFF4F2EC)
-            )
-            // Iris
-            drawPart(
-                mesh = sphereMesh,
-                tx = ex, ty = eyeY, tz = eyeZ + 0.009f,
-                sx = 0.011f, sy = 0.011f, sz = 0.008f,
-                rx = 0f, ry = yawRad, rz = 0f,
-                color = eye,
-                emission = if (astralEyes) 0.85f else 0.15f
-            )
-            // Eyebrow
-            drawPart(
-                mesh = boxMesh,
-                tx = ex, ty = eyeY + 0.024f, tz = eyeZ + 0.004f,
-                sx = 0.034f, sy = 0.007f, sz = 0.008f,
-                rx = 0f, ry = yawRad, rz = side * -5f,
-                color = hair
-            )
-        }
-
-        // Mouth
-        drawPart(
-            mesh = boxMesh,
-            tx = 0f, ty = hCenterY - 0.052f, tz = 0.104f,
-            sx = 0.036f, sy = 0.007f, sz = 0.008f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = activeDraft.skinTone.shadowColor
-        )
-
-        // Visual Marks: Scar, Rune, Glasses
-        if (PhysicalTraitOption.CICATRIZ_OLHO in activeDraft.physicalTraits) {
-            drawPart(
-                mesh = boxMesh,
-                tx = -0.042f, ty = eyeY - 0.005f, tz = eyeZ + 0.014f,
-                sx = 0.008f, sy = 0.068f, sz = 0.006f,
-                rx = 0f, ry = yawRad, rz = 22f,
-                color = Color(0xFFB54958)
-            )
-        }
-        if (PhysicalTraitOption.MARCA_RUNICA in activeDraft.physicalTraits) {
-            drawPart(
-                mesh = boxMesh,
-                tx = 0f, ty = hCenterY + 0.058f, tz = 0.104f,
-                sx = 0.018f, sy = 0.018f, sz = 0.008f,
-                rx = 0f, ry = yawRad, rz = 45f,
-                color = AstralTeal,
-                emission = 0.9f
-            )
-        }
-        if (PhysicalTraitOption.OCULOS_ERUDITO in activeDraft.physicalTraits) {
-            for (side in listOf(-1f, 1f)) {
-                drawPart(
-                    mesh = boxMesh,
-                    tx = side * 0.041f, ty = eyeY, tz = eyeZ + 0.018f,
-                    sx = 0.044f, sy = 0.028f, sz = 0.005f,
-                    rx = 0f, ry = yawRad, rz = 0f,
-                    color = goldColor,
-                    emission = 0.2f
-                )
-            }
-            drawPart(
-                mesh = boxMesh,
-                tx = 0f, ty = eyeY + 0.003f, tz = eyeZ + 0.018f,
-                sx = 0.022f, sy = 0.005f, sz = 0.005f,
-                rx = 0f, ry = yawRad, rz = 0f,
-                color = goldColor
-            )
-        }
-
-        // 3D Hair Styling
-        drawHair3D(activeDraft.hairStyle, hCenterY, yawRad, hair, goldColor)
     }
 
-    private fun drawHair3D(
-        style: HairStyleOption,
-        hCenterY: Float,
-        yawRad: Float,
-        hair: Color,
-        goldColor: Color
-    ) {
-        // Crown cap
-        drawPart(
-            mesh = sphereMesh,
-            tx = 0f, ty = hCenterY + 0.032f, tz = -0.012f,
-            sx = 0.122f, sy = 0.118f, sz = 0.124f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = hair
+    // Eye Scar
+    if (PhysicalTraitOption.CICATRIZ_OLHO in protagonist.physicalTraits) {
+        addLine(
+            a = Vec3(-eyeX - 0.022f, eyeY + 0.045f, faceZ + 0.01f),
+            b = Vec3(-eyeX + 0.028f, eyeY - 0.055f, faceZ + 0.01f),
+            color = Color(0xFFB84958),
+            widthDp = 2.6f,
+            zBias = 0.03f
+        )
+    }
+
+    // Forehead Rune Mark
+    if (PhysicalTraitOption.MARCA_RUNICA in protagonist.physicalTraits) {
+        addSphere(
+            pos = Vec3(0f, headCenter.y + 0.095f, faceZ - 0.01f),
+            rx = 0.016f, ry = 0.022f,
+            base = AstralTeal,
+            highlightColor = Color.White,
+            shadowColor = AstralTeal,
+            strokeColor = AstralGoldLight,
+            strokeWidth = 1.5f,
+            zBias = 0.03f
+        )
+    }
+
+    // Scholar Glasses
+    if (PhysicalTraitOption.OCULOS_ERUDITO in protagonist.physicalTraits) {
+        for (side in listOf(-1f, 1f)) {
+            addSphere(
+                pos = Vec3(side * eyeX, eyeY, faceZ + 0.022f),
+                rx = 0.048f, ry = 0.040f,
+                base = Color(0x223EC6B6),
+                highlightColor = Color(0x44FFFFFF),
+                shadowColor = Color(0x11000000),
+                strokeColor = ImperialGold,
+                strokeWidth = 2.2f,
+                zBias = 0.04f
+            )
+        }
+        addLine(
+            a = Vec3(-0.04f, eyeY + 0.004f, faceZ + 0.024f),
+            b = Vec3(0.04f, eyeY + 0.004f, faceZ + 0.024f),
+            color = ImperialGold,
+            widthDp = 2.0f,
+            zBias = 0.045f
+        )
+    }
+
+    // 8. 3D Hair Styles (only added when NOT CARECA!)
+    if (protagonist.hairStyle != HairStyleOption.CARECA) {
+        // Main top/back hair dome
+        addSphere(
+            pos = Vec3(0f, headCenter.y + 0.055f, -0.02f),
+            rx = headRx * 1.06f,
+            ry = headRy * 0.92f,
+            base = hair,
+            highlightColor = hairHi,
+            shadowColor = shade(hair, 0.58f),
+            zBias = -0.008f
+        )
+        // Back skull hair coverage so 180° back view is covered
+        addSphere(
+            pos = Vec3(0f, headCenter.y + 0.01f, -0.095f),
+            rx = headRx * 0.96f,
+            ry = headRy * 0.85f,
+            base = shade(hair, 0.92f),
+            highlightColor = hairHi,
+            shadowColor = shade(hair, 0.52f),
+            zBias = -0.015f
         )
 
-        when (style) {
+        when (protagonist.hairStyle) {
+            HairStyleOption.CARECA -> Unit
             HairStyleOption.CURTO_DESFIADO -> {
                 for (i in -2..2) {
-                    drawPart(
-                        mesh = boxMesh,
-                        tx = i * 0.034f, ty = hCenterY + 0.068f, tz = 0.095f,
-                        sx = 0.032f, sy = 0.065f, sz = 0.028f,
-                        rx = 22f, ry = yawRad, rz = i * -10f,
-                        color = hair
+                    addSphere(
+                        pos = Vec3(i * 0.068f, headCenter.y + 0.145f, 0.145f - abs(i) * 0.02f),
+                        rx = 0.052f, ry = 0.058f,
+                        base = hair, highlightColor = hairHi,
+                        zBias = 0.01f
                     )
                 }
             }
             HairStyleOption.LONGO_FLUIDO -> {
-                // Bangs
+                // Front bangs + side locks
                 for (side in listOf(-1f, 1f)) {
-                    drawPart(
-                        mesh = boxMesh,
-                        tx = side * 0.065f, ty = hCenterY - 0.02f, tz = 0.065f,
-                        sx = 0.048f, sy = 0.17f, sz = 0.048f,
-                        rx = 0f, ry = yawRad, rz = side * -6f,
-                        color = hair
+                    addCapsule(
+                        a = Vec3(side * 0.18f, headCenter.y + 0.10f, 0.08f),
+                        b = Vec3(side * 0.21f, headCenter.y - 0.19f, 0.05f),
+                        r1 = 0.052f, r2 = 0.042f,
+                        base = hair, zBias = 0.01f
                     )
                 }
+                addSphere(
+                    pos = Vec3(0f, headCenter.y + 0.155f, 0.155f),
+                    rx = 0.17f, ry = 0.065f,
+                    base = hair, highlightColor = hairHi,
+                    zBias = 0.015f
+                )
                 // Long flowing back cascade
-                drawPart(
-                    mesh = boxMesh,
-                    tx = 0f, ty = hCenterY - 0.19f, tz = -0.095f,
-                    sx = 0.21f, sy = 0.42f, sz = 0.068f,
-                    rx = 6f, ry = yawRad, rz = 0f,
-                    color = hair
+                addQuad(
+                    corners = listOf(
+                        Vec3(-0.22f, headCenter.y + 0.06f, -0.14f),
+                        Vec3(0.22f, headCenter.y + 0.06f, -0.14f),
+                        Vec3(0.25f, headCenter.y - 0.42f, -0.17f),
+                        Vec3(-0.25f, headCenter.y - 0.42f, -0.17f)
+                    ),
+                    topColor = hair,
+                    bottomColor = shade(hair, 0.65f),
+                    zBias = -0.02f
                 )
             }
             HairStyleOption.TRANCA_REAL -> {
-                // Side bangs + sculpted rear royal braid
-                drawPart(
-                    mesh = boxMesh,
-                    tx = 0f, ty = hCenterY + 0.055f, tz = 0.088f,
-                    sx = 0.15f, sy = 0.055f, sz = 0.035f,
-                    rx = 16f, ry = yawRad, rz = 0f,
-                    color = hair
+                addSphere(
+                    pos = Vec3(0f, headCenter.y + 0.15f, 0.14f),
+                    rx = 0.16f, ry = 0.055f,
+                    base = hair, highlightColor = hairHi,
+                    zBias = 0.01f
                 )
+                // Sculpted 3D rear braid beads
                 for (idx in 0..4) {
-                    drawPart(
-                        mesh = sphereMesh,
-                        tx = 0.045f, ty = hCenterY - 0.04f - idx * 0.065f, tz = -0.105f,
-                        sx = 0.038f - idx * 0.003f, sy = 0.042f, sz = 0.038f,
-                        rx = 0f, ry = yawRad, rz = 0f,
-                        color = hair
+                    addSphere(
+                        pos = Vec3(0.06f, headCenter.y - 0.05f - idx * 0.085f, -0.18f),
+                        rx = 0.055f - idx * 0.005f,
+                        ry = 0.052f,
+                        base = hair,
+                        highlightColor = hairHi,
+                        zBias = -0.02f
                     )
                 }
-                drawPart(
-                    mesh = sphereMesh,
-                    tx = 0.045f, ty = hCenterY - 0.34f, tz = -0.105f,
-                    sx = 0.022f, sy = 0.022f, sz = 0.022f,
-                    rx = 0f, ry = yawRad, rz = 0f,
-                    color = goldColor,
-                    emission = 0.3f
+                addSphere(
+                    pos = Vec3(0.06f, headCenter.y - 0.44f, -0.18f),
+                    rx = 0.032f, ry = 0.032f,
+                    base = ImperialGold,
+                    zBias = -0.01f
                 )
             }
             HairStyleOption.CORTE_ASSIMETRICO -> {
-                drawPart(
-                    mesh = boxMesh,
-                    tx = 0.042f, ty = hCenterY + 0.035f, tz = 0.095f,
-                    sx = 0.11f, sy = 0.095f, sz = 0.035f,
-                    rx = 14f, ry = yawRad, rz = -22f,
-                    color = hair
+                addSphere(
+                    pos = Vec3(0.07f, headCenter.y + 0.125f, 0.165f),
+                    rx = 0.145f, ry = 0.075f,
+                    base = hair, highlightColor = hairHi,
+                    zBias = 0.02f
                 )
-                drawPart(
-                    mesh = boxMesh,
-                    tx = -0.07f, ty = hCenterY - 0.03f, tz = 0.04f,
-                    sx = 0.045f, sy = 0.13f, sz = 0.045f,
-                    rx = 0f, ry = yawRad, rz = 8f,
-                    color = hair
+                addCapsule(
+                    a = Vec3(-0.18f, headCenter.y + 0.09f, 0.06f),
+                    b = Vec3(-0.20f, headCenter.y - 0.14f, 0.04f),
+                    r1 = 0.048f, r2 = 0.034f,
+                    base = hair, zBias = 0.01f
                 )
             }
             HairStyleOption.ONDULADO_NOBRE -> {
                 for (side in listOf(-1f, 1f)) {
-                    drawPart(
-                        mesh = sphereMesh,
-                        tx = side * 0.095f, ty = hCenterY - 0.03f, tz = 0.01f,
-                        sx = 0.055f, sy = 0.125f, sz = 0.085f,
-                        rx = 0f, ry = yawRad, rz = 0f,
-                        color = hair
+                    addSphere(
+                        pos = Vec3(side * 0.21f, headCenter.y - 0.02f, 0.02f),
+                        rx = 0.082f, ry = 0.135f,
+                        base = hair, highlightColor = hairHi,
+                        zBias = 0.005f
+                    )
+                    addSphere(
+                        pos = Vec3(side * 0.18f, headCenter.y - 0.14f, -0.06f),
+                        rx = 0.075f, ry = 0.085f,
+                        base = hair, highlightColor = hairHi,
+                        zBias = -0.01f
                     )
                 }
-                drawPart(
-                    mesh = boxMesh,
-                    tx = 0f, ty = hCenterY - 0.11f, tz = -0.085f,
-                    sx = 0.22f, sy = 0.22f, sz = 0.075f,
-                    rx = 6f, ry = yawRad, rz = 0f,
-                    color = hair
+                addSphere(
+                    pos = Vec3(0f, headCenter.y + 0.155f, 0.145f),
+                    rx = 0.175f, ry = 0.062f,
+                    base = hair, highlightColor = hairHi,
+                    zBias = 0.015f
                 )
             }
             HairStyleOption.COQUE_GUERREIRO -> {
-                // High rear/top bun + golden hair band
-                drawPart(
-                    mesh = sphereMesh,
-                    tx = 0f, ty = hCenterY + 0.14f, tz = -0.06f,
-                    sx = 0.062f, sy = 0.058f, sz = 0.062f,
-                    rx = 0f, ry = yawRad, rz = 0f,
-                    color = hair
+                // High rear bun + golden band
+                addSphere(
+                    pos = Vec3(0f, headCenter.y + 0.26f, -0.09f),
+                    rx = 0.095f, ry = 0.085f,
+                    base = hair, highlightColor = hairHi,
+                    zBias = -0.01f
                 )
-                drawPart(
-                    mesh = cylinderMesh,
-                    tx = 0f, ty = hCenterY + 0.11f, tz = -0.055f,
-                    sx = 0.048f, sy = 0.024f, sz = 0.048f,
-                    rx = -18f, ry = yawRad, rz = 0f,
-                    color = goldColor,
-                    emission = 0.25f
+                addSphere(
+                    pos = Vec3(0f, headCenter.y + 0.20f, -0.075f),
+                    rx = 0.075f, ry = 0.024f,
+                    base = ImperialGold,
+                    zBias = -0.005f
                 )
             }
         }
     }
 
-    private fun drawPedestal(activeDraft: ProtagonistDraft, yawRad: Float) {
-        drawPart(
-            mesh = cylinderMesh,
-            tx = 0f, ty = -0.03f, tz = 0f,
-            sx = 0.62f, sy = 0.05f, sz = 0.62f,
-            rx = 0f, ry = yawRad, rz = 0f,
-            color = Color(0xFF121726)
-        )
-        drawPart(
-            mesh = ringMesh,
-            tx = 0f, ty = 0.002f, tz = 0f,
-            sx = 0.68f, sy = 1f, sz = 0.68f,
-            rx = 0f, ry = timeSec * 18f, rz = 0f,
-            color = ImperialGold,
-            emission = 0.7f
-        )
-        drawPart(
-            mesh = ringMesh,
-            tx = 0f, ty = 0.004f, tz = 0f,
-            sx = 0.50f, sy = 1f, sz = 0.50f,
-            rx = 0f, ry = -timeSec * 28f, rz = 0f,
-            color = activeDraft.origin.auraColor,
-            emission = 0.85f
-        )
-    }
-
-    private fun drawPart(
-        mesh: Mesh3D,
-        tx: Float,
-        ty: Float,
-        tz: Float,
-        sx: Float,
-        sy: Float,
-        sz: Float,
-        rx: Float,
-        ry: Float,
-        rz: Float,
-        color: Color,
-        emission: Float = 0f
-    ) {
-        Matrix.setIdentityM(modelMatrix, 0)
-        // Rotate whole character around Y by yawRad (origin at 0,0,0), then place part!
-        Matrix.rotateM(modelMatrix, 0, ry, 0f, 1f, 0f)
-        Matrix.translateM(modelMatrix, 0, tx, ty, tz)
-        if (rx != 0f) Matrix.rotateM(modelMatrix, 0, rx, 1f, 0f, 0f)
-        if (rz != 0f) Matrix.rotateM(modelMatrix, 0, rz, 0f, 0f, 1f)
-        Matrix.scaleM(modelMatrix, 0, sx, sy, sz)
-
-        Matrix.multiplyMM(mvMatrix, 0, viewMatrix, 0, modelMatrix, 0)
-        Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, mvMatrix, 0)
-
-        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvpMatrix, 0)
-        GLES20.glUniformMatrix4fv(mvHandle, 1, false, mvMatrix, 0)
-        GLES20.glUniform4f(colorHandle, color.red, color.green, color.blue, color.alpha)
-        GLES20.glUniform1f(emitHandle, emission)
-
-        mesh.draw(posHandle, normalHandle)
-    }
-
-    private fun compileShader(type: Int, src: String): Int {
-        return GLES20.glCreateShader(type).also { shader ->
-            GLES20.glShaderSource(shader, src)
-            GLES20.glCompileShader(shader)
-        }
-    }
-
-    private companion object {
-        const val VERTEX_SHADER = """
-            uniform mat4 uMVPMatrix;
-            uniform mat4 uMVMatrix;
-            attribute vec3 aPosition;
-            attribute vec3 aNormal;
-            varying vec3 vNormal;
-            varying vec3 vViewPos;
-            void main() {
-                vec4 mvPos = uMVMatrix * vec4(aPosition, 1.0);
-                vViewPos = -mvPos.xyz;
-                vNormal = normalize((uMVMatrix * vec4(aNormal, 0.0)).xyz);
-                gl_Position = uMVPMatrix * vec4(aPosition, 1.0);
-            }
-        """
-
-        const val FRAGMENT_SHADER = """
-            precision mediump float;
-            uniform vec4 uColor;
-            uniform float uEmission;
-            varying vec3 vNormal;
-            varying vec3 vViewPos;
-            void main() {
-                vec3 n = normalize(vNormal);
-                vec3 v = normalize(vViewPos);
-                vec3 keyDir = normalize(vec3(0.55, 0.80, 0.65));
-                vec3 rimDir = normalize(vec3(-0.75, 0.35, -0.55));
-                float keyDiff = max(dot(n, keyDir), 0.0);
-                float rimDiff = max(dot(n, rimDir), 0.0);
-                float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.4);
-                vec3 lit = uColor.rgb * (0.42 + keyDiff * 0.68)
-                         + vec3(0.24, 0.78, 0.72) * (rimDiff * 0.28 + fresnel * 0.22)
-                         + uColor.rgb * uEmission;
-                gl_FragColor = vec4(clamp(lit, 0.0, 1.0), uColor.a);
-            }
-        """
-    }
-}
-
-private class Mesh3D(vertices: FloatArray, normals: FloatArray) {
-    private val vertexCount = vertices.size / 3
-    private val vertexBuffer: FloatBuffer = ByteBuffer.allocateDirect(vertices.size * 4)
-        .order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(vertices); position(0) }
-    private val normalBuffer: FloatBuffer = ByteBuffer.allocateDirect(normals.size * 4)
-        .order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(normals); position(0) }
-
-    fun draw(posHandle: Int, normalHandle: Int) {
-        GLES20.glEnableVertexAttribArray(posHandle)
-        GLES20.glVertexAttribPointer(posHandle, 3, GLES20.GL_FLOAT, false, 0, vertexBuffer)
-        GLES20.glEnableVertexAttribArray(normalHandle)
-        GLES20.glVertexAttribPointer(normalHandle, 3, GLES20.GL_FLOAT, false, 0, normalBuffer)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount)
-        GLES20.glDisableVertexAttribArray(posHandle)
-        GLES20.glDisableVertexAttribArray(normalHandle)
-    }
-}
-
-private fun createSphereMesh(stacks: Int, slices: Int): Mesh3D {
-    val verts = ArrayList<Float>()
-    val norms = ArrayList<Float>()
-    for (i in 0 until stacks) {
-        val phi1 = (PI * i / stacks).toFloat()
-        val phi2 = (PI * (i + 1) / stacks).toFloat()
-        for (j in 0 until slices) {
-            val th1 = (2.0 * PI * j / slices).toFloat()
-            val th2 = (2.0 * PI * (j + 1) / slices).toFloat()
-
-            fun pt(p: Float, t: Float): FloatArray {
-                val sp = sin(p); val cp = cos(p)
-                val st = sin(t); val ct = cos(t)
-                return floatArrayOf(sp * ct, cp, sp * st)
-            }
-            val a = pt(phi1, th1); val b = pt(phi2, th1)
-            val c = pt(phi2, th2); val d = pt(phi1, th2)
-            for (v in listOf(a, b, c, a, c, d)) {
-                verts.add(v[0]); verts.add(v[1]); verts.add(v[2])
-                norms.add(v[0]); norms.add(v[1]); norms.add(v[2])
-            }
-        }
-    }
-    return Mesh3D(verts.toFloatArray(), norms.toFloatArray())
-}
-
-private fun createCylinderMesh(slices: Int): Mesh3D {
-    val verts = ArrayList<Float>()
-    val norms = ArrayList<Float>()
-    for (i in 0 until slices) {
-        val a1 = (2.0 * PI * i / slices).toFloat()
-        val a2 = (2.0 * PI * (i + 1) / slices).toFloat()
-        val x1 = cos(a1); val z1 = sin(a1)
-        val x2 = cos(a2); val z2 = sin(a2)
-        val sideTris = listOf(
-            floatArrayOf(x1, -0.5f, z1) to floatArrayOf(x1, 0f, z1),
-            floatArrayOf(x2, -0.5f, z2) to floatArrayOf(x2, 0f, z2),
-            floatArrayOf(x2, 0.5f, z2) to floatArrayOf(x2, 0f, z2),
-            floatArrayOf(x1, -0.5f, z1) to floatArrayOf(x1, 0f, z1),
-            floatArrayOf(x2, 0.5f, z2) to floatArrayOf(x2, 0f, z2),
-            floatArrayOf(x1, 0.5f, z1) to floatArrayOf(x1, 0f, z1)
-        )
-        sideTris.forEach { (v, n) ->
-            verts.add(v[0]); verts.add(v[1]); verts.add(v[2])
-            norms.add(n[0]); norms.add(n[1]); norms.add(n[2])
-        }
-        // Top cap
-        for (v in listOf(
-            floatArrayOf(0f, 0.5f, 0f),
-            floatArrayOf(x2, 0.5f, z2),
-            floatArrayOf(x1, 0.5f, z1)
-        )) {
-            verts.add(v[0]); verts.add(v[1]); verts.add(v[2])
-            norms.add(0f); norms.add(1f); norms.add(0f)
-        }
-        // Bottom cap
-        for (v in listOf(
-            floatArrayOf(0f, -0.5f, 0f),
-            floatArrayOf(x1, -0.5f, z1),
-            floatArrayOf(x2, -0.5f, z2)
-        )) {
-            verts.add(v[0]); verts.add(v[1]); verts.add(v[2])
-            norms.add(0f); norms.add(-1f); norms.add(0f)
-        }
-    }
-    return Mesh3D(verts.toFloatArray(), norms.toFloatArray())
-}
-
-private fun createBoxMesh(): Mesh3D {
-    val faces = listOf(
-        // Front (+Z)
-        floatArrayOf(0f, 0f, 1f) to arrayOf(
-            floatArrayOf(-0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, 0.5f),
-            floatArrayOf(-0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, 0.5f), floatArrayOf(-0.5f, 0.5f, 0.5f)
-        ),
-        // Back (-Z)
-        floatArrayOf(0f, 0f, -1f) to arrayOf(
-            floatArrayOf(0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, 0.5f, -0.5f),
-            floatArrayOf(0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, 0.5f, -0.5f), floatArrayOf(0.5f, 0.5f, -0.5f)
-        ),
-        // Left (-X)
-        floatArrayOf(-1f, 0f, 0f) to arrayOf(
-            floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, -0.5f, 0.5f), floatArrayOf(-0.5f, 0.5f, 0.5f),
-            floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(-0.5f, 0.5f, 0.5f), floatArrayOf(-0.5f, 0.5f, -0.5f)
-        ),
-        // Right (+X)
-        floatArrayOf(1f, 0f, 0f) to arrayOf(
-            floatArrayOf(0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, -0.5f, -0.5f), floatArrayOf(0.5f, 0.5f, -0.5f),
-            floatArrayOf(0.5f, -0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, -0.5f), floatArrayOf(0.5f, 0.5f, 0.5f)
-        ),
-        // Top (+Y)
-        floatArrayOf(0f, 1f, 0f) to arrayOf(
-            floatArrayOf(-0.5f, 0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, -0.5f),
-            floatArrayOf(-0.5f, 0.5f, 0.5f), floatArrayOf(0.5f, 0.5f, -0.5f), floatArrayOf(-0.5f, 0.5f, -0.5f)
-        ),
-        // Bottom (-Y)
-        floatArrayOf(0f, -1f, 0f) to arrayOf(
-            floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(0.5f, -0.5f, -0.5f), floatArrayOf(0.5f, -0.5f, 0.5f),
-            floatArrayOf(-0.5f, -0.5f, -0.5f), floatArrayOf(0.5f, -0.5f, 0.5f), floatArrayOf(-0.5f, -0.5f, 0.5f)
-        )
-    )
-    val verts = ArrayList<Float>()
-    val norms = ArrayList<Float>()
-    faces.forEach { (n, pts) ->
-        pts.forEach { p ->
-            verts.add(p[0]); verts.add(p[1]); verts.add(p[2])
-            norms.add(n[0]); norms.add(n[1]); norms.add(n[2])
-        }
-    }
-    return Mesh3D(verts.toFloatArray(), norms.toFloatArray())
-}
-
-private fun createRingMesh(segments: Int, innerR: Float, outerR: Float): Mesh3D {
-    val verts = ArrayList<Float>()
-    val norms = ArrayList<Float>()
-    for (i in 0 until segments) {
-        val a1 = (2.0 * PI * i / segments).toFloat()
-        val a2 = (2.0 * PI * (i + 1) / segments).toFloat()
-        val c1 = cos(a1); val s1 = sin(a1)
-        val c2 = cos(a2); val s2 = sin(a2)
-        val pts = listOf(
-            floatArrayOf(c1 * innerR, 0f, s1 * innerR),
-            floatArrayOf(c1 * outerR, 0f, s1 * outerR),
-            floatArrayOf(c2 * outerR, 0f, s2 * outerR),
-            floatArrayOf(c1 * innerR, 0f, s1 * innerR),
-            floatArrayOf(c2 * outerR, 0f, s2 * outerR),
-            floatArrayOf(c2 * innerR, 0f, s2 * innerR)
-        )
-        pts.forEach { p ->
-            verts.add(p[0]); verts.add(p[1]); verts.add(p[2])
-            norms.add(0f); norms.add(1f); norms.add(0f)
-        }
-    }
-    return Mesh3D(verts.toFloatArray(), norms.toFloatArray())
+    // Painter's algorithm: draw back-to-front by depthZ
+    primitives.sortBy { it.depthZ }
+    primitives.forEach { it.draw(this) }
 }

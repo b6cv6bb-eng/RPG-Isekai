@@ -421,6 +421,7 @@ private fun DrawScope.drawBackHair(
     highlight: Color
 ) {
     when (style) {
+        HairStyleOption.CARECA -> Unit
         HairStyleOption.LONGO_FLUIDO -> {
             val back = Path().apply {
                 moveTo(cx - w * 0.25f, h * 0.24f)
@@ -497,6 +498,7 @@ private fun DrawScope.drawFrontHair(
     base: Color,
     highlight: Color
 ) {
+    if (style == HairStyleOption.CARECA) return
     val crown = Path().apply {
         moveTo(cx - faceHalfW * 1.12f, h * 0.36f)
         cubicTo(

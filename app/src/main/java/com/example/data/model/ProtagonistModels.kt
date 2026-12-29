@@ -28,6 +28,7 @@ enum class EyeColorOption(val label: String, val color: Color, val glowColor: Co
 }
 
 enum class HairStyleOption(val label: String) {
+    CARECA("Careca"),
     CURTO_DESFIADO("Curto Desfiado"),
     LONGO_FLUIDO("Longo Fluido"),
     TRANCA_REAL("Trança Real"),
@@ -120,10 +121,10 @@ data class ProtagonistDraft(
     val lastName: String = "",
     val gender: GenderOption = GenderOption.MASCULINO,
     val age: Int = 21,
-    val skinTone: SkinToneOption = SkinToneOption.MARFIM_DOURADO,
-    val eyeColor: EyeColorOption = EyeColorOption.AMBAR,
-    val hairStyle: HairStyleOption = HairStyleOption.CURTO_DESFIADO,
-    val hairColor: HairColorOption = HairColorOption.OBSIDIANA,
+    val skinTone: SkinToneOption = SkinToneOption.PORCELANA,
+    val eyeColor: EyeColorOption = EyeColorOption.OBSIDIANA,
+    val hairStyle: HairStyleOption = HairStyleOption.CARECA,
+    val hairColor: HairColorOption = HairColorOption.CASTANHO,
     val heightCm: Int = 175,
     val physicalTraits: Set<PhysicalTraitOption> = emptySet(),
     val visualNotes: String = "",

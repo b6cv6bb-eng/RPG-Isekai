@@ -92,7 +92,7 @@ fun MainMenuScreen(
     }
 
     val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_citadel_menu_bg)
+        painterResource(R.drawable.img_menu_night_bg)
     } else {
         null
     }
@@ -104,7 +104,7 @@ fun MainMenuScreen(
             .testTag("main_menu_screen")
     ) {
         AsyncImage(
-            model = R.drawable.img_citadel_menu_bg,
+            model = R.drawable.img_menu_night_bg,
             contentDescription = stringResource(R.string.menu_bg_cd),
             placeholder = previewPainter,
             error = previewPainter,
@@ -116,11 +116,10 @@ fun MainMenuScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        0.0f to ObsidianVoid.copy(alpha = 0.72f),
-                        0.40f to ObsidianVoid.copy(alpha = 0.34f),
-                        0.72f to ObsidianVoid.copy(alpha = 0.78f),
-                        1.0f to ObsidianVoid.copy(alpha = 0.96f)
+                    Brush.horizontalGradient(
+                        0.0f to ObsidianVoid.copy(alpha = 0.62f),
+                        0.45f to ObsidianVoid.copy(alpha = 0.25f),
+                        1.0f to ObsidianVoid.copy(alpha = 0.72f)
                     )
                 )
         )

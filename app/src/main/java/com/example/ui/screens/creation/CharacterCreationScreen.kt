@@ -146,7 +146,7 @@ fun CharacterCreationScreen(
             // CENTER: Vertical Destiny-style Category Column + Confirm/Back
             Column(
                 modifier = Modifier
-                    .weight(0.22f)
+                    .weight(0.23f)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -154,7 +154,7 @@ fun CharacterCreationScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.creation_title).uppercase(),
@@ -162,7 +162,9 @@ fun CharacterCreationScreen(
                             fontWeight = FontWeight.Bold
                         ),
                         color = ParchmentIvory,
-                        modifier = Modifier.padding(bottom = 4.dp)
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 2.dp)
                     )
 
                     DestinyCategoryRow(
@@ -199,11 +201,39 @@ fun CharacterCreationScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Voltar
+                    Surface(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(
+                                onClickLabel = stringResource(R.string.action_back),
+                                onClick = handleBack
+                            )
+                            .testTag("creation_back_button"),
+                        color = MidnightSlate.copy(alpha = 0.78f),
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(1.dp, BrassHairline)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                                tint = AgedSilver,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
                     // Concluir / Confirmar Personagem
                     Surface(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .clickable(enabled = !uiState.isSaving, onClick = viewModel::confirmCharacter)
@@ -213,7 +243,7 @@ fun CharacterCreationScreen(
                         border = BorderStroke(1.dp, AstralGoldLight)
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -225,45 +255,13 @@ fun CharacterCreationScreen(
                             )
                         }
                     }
-
-                    // Cancelar / Voltar
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable(onClick = handleBack)
-                            .testTag("creation_back_button"),
-                        color = MidnightSlate.copy(alpha = 0.78f),
-                        shape = RoundedCornerShape(4.dp),
-                        border = BorderStroke(1.dp, BrassHairline)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null,
-                                tint = AgedSilver,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.action_back).uppercase(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = AgedSilver
-                            )
-                        }
-                    }
                 }
             }
 
             // RIGHT: Destiny-style Visual Grid & Attribute Panel
             Box(
                 modifier = Modifier
-                    .weight(0.36f)
+                    .weight(0.35f)
                     .fillMaxHeight()
                     .background(Color(0xFF0E131F).copy(alpha = 0.78f), RoundedCornerShape(6.dp))
                     .border(1.dp, BrassHairline.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
@@ -561,7 +559,7 @@ private fun HairGridSection(
     val draft = uiState.draft
     DestinyHeader("${stringResource(R.string.creation_field_hair_style)} — ${draft.hairStyle.label}")
 
-    // 3x2 Visual Hairstyle Silhouette Grid (inspired by Destiny screenshot)
+    // Visual Hairstyle Silhouette Grid (Careca + 6 hairstyles)
     val styles = HairStyleOption.entries
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         styles.chunked(3).forEach { rowItems ->
@@ -576,6 +574,9 @@ private fun HairGridSection(
                         onClick = { viewModel.updateHairStyle(style) },
                         modifier = Modifier.weight(1f)
                     )
+                }
+                repeat(3 - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -635,65 +636,90 @@ private fun HairStyleGridTile(
                 val cx = w * 0.5f
                 val fill = if (selected) ParchmentIvory else AgedSilver.copy(alpha = 0.85f)
 
-                val p = Path().apply {
-                    when (style) {
-                        HairStyleOption.CURTO_DESFIADO -> {
-                            moveTo(cx - w * 0.28f, h * 0.65f)
-                            quadraticTo(cx - w * 0.28f, h * 0.16f, cx, h * 0.16f)
-                            quadraticTo(cx + w * 0.28f, h * 0.16f, cx + w * 0.28f, h * 0.65f)
-                            lineTo(cx + w * 0.16f, h * 0.42f)
-                            lineTo(cx, h * 0.56f)
-                            lineTo(cx - w * 0.16f, h * 0.42f)
-                            close()
-                        }
-                        HairStyleOption.LONGO_FLUIDO -> {
-                            moveTo(cx - w * 0.30f, h * 0.90f)
-                            quadraticTo(cx - w * 0.34f, h * 0.18f, cx, h * 0.16f)
-                            quadraticTo(cx + w * 0.34f, h * 0.18f, cx + w * 0.30f, h * 0.90f)
-                            lineTo(cx + w * 0.15f, h * 0.84f)
-                            lineTo(cx + w * 0.14f, h * 0.44f)
-                            lineTo(cx - w * 0.14f, h * 0.44f)
-                            lineTo(cx - w * 0.15f, h * 0.84f)
-                            close()
-                        }
-                        HairStyleOption.TRANCA_REAL -> {
-                            moveTo(cx - w * 0.26f, h * 0.55f)
-                            quadraticTo(cx - w * 0.28f, h * 0.18f, cx, h * 0.16f)
-                            quadraticTo(cx + w * 0.28f, h * 0.18f, cx + w * 0.26f, h * 0.55f)
-                            lineTo(cx + w * 0.16f, h * 0.90f)
-                            lineTo(cx + w * 0.06f, h * 0.88f)
-                            lineTo(cx + w * 0.08f, h * 0.45f)
-                            lineTo(cx - w * 0.16f, h * 0.45f)
-                            close()
-                        }
-                        HairStyleOption.CORTE_ASSIMETRICO -> {
-                            moveTo(cx - w * 0.28f, h * 0.72f)
-                            quadraticTo(cx - w * 0.28f, h * 0.16f, cx, h * 0.16f)
-                            quadraticTo(cx + w * 0.30f, h * 0.18f, cx + w * 0.28f, h * 0.58f)
-                            lineTo(cx + w * 0.05f, h * 0.40f)
-                            lineTo(cx - w * 0.16f, h * 0.75f)
-                            close()
-                        }
-                        HairStyleOption.ONDULADO_NOBRE -> {
-                            moveTo(cx - w * 0.32f, h * 0.78f)
-                            cubicTo(cx - w * 0.36f, h * 0.30f, cx - w * 0.16f, h * 0.14f, cx, h * 0.16f)
-                            cubicTo(cx + w * 0.16f, h * 0.14f, cx + w * 0.36f, h * 0.30f, cx + w * 0.32f, h * 0.78f)
-                            lineTo(cx + w * 0.16f, h * 0.50f)
-                            lineTo(cx, h * 0.38f)
-                            lineTo(cx - w * 0.16f, h * 0.50f)
-                            close()
-                        }
-                        HairStyleOption.COQUE_GUERREIRO -> {
-                            moveTo(cx - w * 0.25f, h * 0.60f)
-                            quadraticTo(cx - w * 0.26f, h * 0.26f, cx, h * 0.24f)
-                            quadraticTo(cx + w * 0.26f, h * 0.26f, cx + w * 0.25f, h * 0.60f)
-                            close()
+                if (style == HairStyleOption.CARECA) {
+                    // Smooth bald head dome outline + specular shine arc
+                    val headRadius = minOf(w, h) * 0.34f
+                    val center = Offset(cx, h * 0.54f)
+                    drawCircle(
+                        color = fill,
+                        radius = headRadius,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2.dp.toPx())
+                    )
+                    drawArc(
+                        color = fill,
+                        startAngle = 215f,
+                        sweepAngle = 52f,
+                        useCenter = false,
+                        topLeft = Offset(center.x - headRadius * 0.68f, center.y - headRadius * 0.68f),
+                        size = androidx.compose.ui.geometry.Size(headRadius * 1.36f, headRadius * 1.36f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 2.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    )
+                } else {
+                    val p = Path().apply {
+                        when (style) {
+                            HairStyleOption.CARECA -> Unit
+                            HairStyleOption.CURTO_DESFIADO -> {
+                                moveTo(cx - w * 0.28f, h * 0.65f)
+                                quadraticTo(cx - w * 0.28f, h * 0.16f, cx, h * 0.16f)
+                                quadraticTo(cx + w * 0.28f, h * 0.16f, cx + w * 0.28f, h * 0.65f)
+                                lineTo(cx + w * 0.16f, h * 0.42f)
+                                lineTo(cx, h * 0.56f)
+                                lineTo(cx - w * 0.16f, h * 0.42f)
+                                close()
+                            }
+                            HairStyleOption.LONGO_FLUIDO -> {
+                                moveTo(cx - w * 0.30f, h * 0.90f)
+                                quadraticTo(cx - w * 0.34f, h * 0.18f, cx, h * 0.16f)
+                                quadraticTo(cx + w * 0.34f, h * 0.18f, cx + w * 0.30f, h * 0.90f)
+                                lineTo(cx + w * 0.15f, h * 0.84f)
+                                lineTo(cx + w * 0.14f, h * 0.44f)
+                                lineTo(cx - w * 0.14f, h * 0.44f)
+                                lineTo(cx - w * 0.15f, h * 0.84f)
+                                close()
+                            }
+                            HairStyleOption.TRANCA_REAL -> {
+                                moveTo(cx - w * 0.26f, h * 0.55f)
+                                quadraticTo(cx - w * 0.28f, h * 0.18f, cx, h * 0.16f)
+                                quadraticTo(cx + w * 0.28f, h * 0.18f, cx + w * 0.26f, h * 0.55f)
+                                lineTo(cx + w * 0.16f, h * 0.90f)
+                                lineTo(cx + w * 0.06f, h * 0.88f)
+                                lineTo(cx + w * 0.08f, h * 0.45f)
+                                lineTo(cx - w * 0.16f, h * 0.45f)
+                                close()
+                            }
+                            HairStyleOption.CORTE_ASSIMETRICO -> {
+                                moveTo(cx - w * 0.28f, h * 0.72f)
+                                quadraticTo(cx - w * 0.28f, h * 0.16f, cx, h * 0.16f)
+                                quadraticTo(cx + w * 0.30f, h * 0.18f, cx + w * 0.28f, h * 0.58f)
+                                lineTo(cx + w * 0.05f, h * 0.40f)
+                                lineTo(cx - w * 0.16f, h * 0.75f)
+                                close()
+                            }
+                            HairStyleOption.ONDULADO_NOBRE -> {
+                                moveTo(cx - w * 0.32f, h * 0.78f)
+                                cubicTo(cx - w * 0.36f, h * 0.30f, cx - w * 0.16f, h * 0.14f, cx, h * 0.16f)
+                                cubicTo(cx + w * 0.16f, h * 0.14f, cx + w * 0.36f, h * 0.30f, cx + w * 0.32f, h * 0.78f)
+                                lineTo(cx + w * 0.16f, h * 0.50f)
+                                lineTo(cx, h * 0.38f)
+                                lineTo(cx - w * 0.16f, h * 0.50f)
+                                close()
+                            }
+                            HairStyleOption.COQUE_GUERREIRO -> {
+                                moveTo(cx - w * 0.25f, h * 0.60f)
+                                quadraticTo(cx - w * 0.26f, h * 0.26f, cx, h * 0.24f)
+                                quadraticTo(cx + w * 0.26f, h * 0.26f, cx + w * 0.25f, h * 0.60f)
+                                close()
+                            }
                         }
                     }
-                }
-                drawPath(p, color = fill)
-                if (style == HairStyleOption.COQUE_GUERREIRO) {
-                    drawCircle(color = fill, radius = w * 0.14f, center = Offset(cx, h * 0.19f))
+                    drawPath(p, color = fill)
+                    if (style == HairStyleOption.COQUE_GUERREIRO) {
+                        drawCircle(color = fill, radius = w * 0.14f, center = Offset(cx, h * 0.19f))
+                    }
                 }
             }
         }
@@ -967,41 +993,57 @@ private fun ConfirmedProtagonistDialog(
         containerColor = MidnightSlate,
         titleContentColor = AstralGoldLight,
         textContentColor = ParchmentIvory,
-        icon = {
-            Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = null,
-                tint = AstralTeal,
-                modifier = Modifier.size(28.dp)
-            )
-        },
-        title = { Text(stringResource(R.string.creation_confirmed_title)) },
-        text = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ProtagonistPortrait(protagonist = draft, size = 86.dp)
-                Text(
-                    text = draft.fullName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = AstralGoldLight
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = AstralTeal,
+                    modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = "${draft.gender.label} • ${draft.age} anos • ${draft.heightCm} cm",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ParchmentIvory
+                    text = stringResource(R.string.creation_confirmed_title),
+                    style = MaterialTheme.typography.titleMedium
                 )
-                Text(
-                    text = "Personalidade: ${draft.personality.label} | Origem: ${draft.origin.label}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AgedSilver
-                )
-                Text(
-                    text = stringResource(R.string.creation_confirmed_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AstralTeal
-                )
+            }
+        },
+        text = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ProtagonistPortrait(protagonist = draft, size = 72.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = draft.fullName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = AstralGoldLight
+                    )
+                    Text(
+                        text = "${draft.gender.label} • ${draft.age} anos • ${draft.heightCm} cm",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ParchmentIvory
+                    )
+                    Text(
+                        text = "Personalidade: ${draft.personality.label} | Origem: ${draft.origin.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AgedSilver
+                    )
+                    Text(
+                        text = stringResource(R.string.creation_confirmed_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AstralTeal
+                    )
+                }
             }
         },
         confirmButton = {

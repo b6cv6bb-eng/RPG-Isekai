@@ -40,7 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w840dp-h412dp-land")
 class AethermarkFlowTest {
 
     @get:Rule
@@ -55,6 +55,8 @@ class AethermarkFlowTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, AethermarkDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
             .build()
         repository = RoomSaveRepository(database.saveSlotDao())
         settingsRepository = SettingsRepository(context)
@@ -144,7 +146,7 @@ class AethermarkFlowTest {
     }
 
     @Test
-    fun `character creation validates required fields and persists valid protagonist`() = runTest {
+    fun `character creation validates required fields and supports 3D rotation zoom and appearance edits`() {
         val vm = CharacterCreationViewModel(repository)
         composeTestRule.setContent {
             AethermarkTheme {
@@ -156,28 +158,96 @@ class AethermarkFlowTest {
         }
         composeTestRule.waitForIdle()
 
+        // Default model starts bald (Careca) matching reference
+        assertEquals(
+            com.example.data.model.HairStyleOption.CARECA,
+            vm.uiState.value.draft.hairStyle
+        )
+        assertEquals(
+            com.example.ui.components.CameraFocusMode.FULL_BODY,
+            vm.uiState.value.cameraMode
+        )
+
+        // Rotation controls actively rotate the 3D angle readout
+        composeTestRule.onNodeWithTag("camera_angle_readout").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rotate_right_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("rotate_right_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("rotate_left_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Camera Full Body <-> Face toggles work directly
+        composeTestRule.onNodeWithTag("camera_mode_face").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(
+            com.example.ui.components.CameraFocusMode.FACE,
+            vm.uiState.value.cameraMode
+        )
+        composeTestRule.onNodeWithTag("camera_mode_full").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(
+            com.example.ui.components.CameraFocusMode.FULL_BODY,
+            vm.uiState.value.cameraMode
+        )
+
         // Confirm without name -> stays on validation error, nothing saved
         composeTestRule.onNodeWithTag("confirm_character_button").performClick()
         composeTestRule.waitForIdle()
-        assertFalse(repository.hasSavedGames())
+        kotlinx.coroutines.runBlocking {
+            assertFalse(repository.hasSavedGames())
+        }
 
         // Enter name
         composeTestRule.onNodeWithTag("first_name_input").performTextInput("Lyra")
-        // Test hair grid tab & camera toggle
+
+        // Change skin tone & eye color in Rosto e Pele tab
+        composeTestRule.onNodeWithTag("creation_tab_face").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("skin_tone_bronzeado").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("eye_color_esmeralda").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(com.example.data.model.SkinToneOption.BRONZEADO, vm.uiState.value.draft.skinTone)
+        assertEquals(EyeColorOption.ESMERALDA, vm.uiState.value.draft.eyeColor)
+
+        // Apply hair and hair color onto the bald model
         composeTestRule.onNodeWithTag("creation_tab_hair").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("hair_style_longo_fluido").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("hair_color_carmesim").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(com.example.data.model.HairStyleOption.LONGO_FLUIDO, vm.uiState.value.draft.hairStyle)
+        assertEquals(HairColorOption.CARMESIM, vm.uiState.value.draft.hairColor)
+
+        // Toggle physical mark
+        composeTestRule.onNodeWithTag("creation_tab_marks").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("trait_oculos_erudito").performScrollTo().performClick()
+        assertTrue(PhysicalTraitOption.OCULOS_ERUDITO in vm.uiState.value.draft.physicalTraits)
+
+        // Switch camera back to full body explicitly
         composeTestRule.onNodeWithTag("camera_mode_full").performClick()
+        composeTestRule.waitForIdle()
+
         // Switch to Essence tab and enter bio
-        composeTestRule.onNodeWithTag("creation_tab_essence").performClick()
+        composeTestRule.onNodeWithTag("creation_tab_essence").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("biography_input").performScrollTo().performTextInput(
-            "Cartógrafa de arquivos antigos em busca do portal perdido."
+            "Cartografa de arquivos antigos em busca do portal perdido."
         )
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithTag("confirm_character_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) { vm.uiState.value.showConfirmedDialog }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("confirmed_return_menu_button").assertIsDisplayed()
-        assertTrue(repository.hasSavedGames())
-        assertEquals("Lyra", repository.savedGames.first().first().protagonist.firstName)
+        kotlinx.coroutines.runBlocking {
+            assertTrue(repository.hasSavedGames())
+            val saved = repository.savedGames.first().first().protagonist
+            assertEquals("Lyra", saved.firstName)
+            assertEquals(com.example.data.model.HairStyleOption.LONGO_FLUIDO, saved.hairStyle)
+            assertEquals(HairColorOption.CARMESIM, saved.hairColor)
+        }
     }
 }

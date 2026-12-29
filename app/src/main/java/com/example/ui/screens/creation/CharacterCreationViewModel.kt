@@ -128,9 +128,17 @@ class CharacterCreationViewModel(
     }
 
     fun updateHairColor(hairColor: HairColorOption) {
-        _uiState.update {
-            it.copy(
-                draft = it.draft.copy(hairColor = hairColor),
+        _uiState.update { state ->
+            val effectiveStyle = if (state.draft.hairStyle == HairStyleOption.CARECA) {
+                HairStyleOption.CURTO_DESFIADO
+            } else {
+                state.draft.hairStyle
+            }
+            state.copy(
+                draft = state.draft.copy(
+                    hairColor = hairColor,
+                    hairStyle = effectiveStyle
+                ),
                 hasUnsavedEdits = true
             )
         }
