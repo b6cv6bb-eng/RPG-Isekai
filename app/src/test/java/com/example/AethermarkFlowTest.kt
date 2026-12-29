@@ -127,22 +127,37 @@ class AethermarkFlowTest {
     }
 
     @Test
-    fun `settings screen updates text scale and resets defaults`() {
+    fun `settings screen updates text scale resets defaults and fits options without large bottom back button`() {
         val vm = SettingsViewModel(settingsRepository, GameAudioManager())
+        var backedOut = false
         composeTestRule.setContent {
             AethermarkTheme {
                 SettingsScreen(
                     viewModel = vm,
-                    onBackToMenu = {}
+                    onBackToMenu = { backedOut = true }
                 )
             }
         }
         composeTestRule.waitForIdle()
+
+        // Large bottom back button was removed; compact top back button remains
+        composeTestRule.onNodeWithTag("settings_back_to_menu_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("settings_top_back_button").assertIsDisplayed()
+
+        // All inner options fit visibly inside the compact landscape panels
+        composeTestRule.onNodeWithTag("switch_high_contrast").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("switch_particles").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("test_sound_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("switch_haptics").assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("text_scale_increase").performClick()
         assertEquals(1.05f, settingsRepository.settings.value.textScale, 0.001f)
 
         composeTestRule.onNodeWithTag("settings_reset_button").performClick()
         assertEquals(1.0f, settingsRepository.settings.value.textScale, 0.001f)
+
+        composeTestRule.onNodeWithTag("settings_top_back_button").performClick()
+        assertTrue(backedOut)
     }
 
     @Test

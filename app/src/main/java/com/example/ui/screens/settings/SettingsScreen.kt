@@ -42,15 +42,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.AstralDustOverlay
-import com.example.ui.components.FantasyActionButton
-import com.example.ui.components.FantasyButtonVariant
 import com.example.ui.components.GildedDivider
 import com.example.ui.components.OrnatePanel
 import com.example.ui.theme.AgedSilver
@@ -145,17 +145,17 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             GildedDivider(modifier = Modifier.widthIn(max = 980.dp))
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Two-column landscape settings layout
+            // Two-column landscape settings layout (all options compact; scroll kept as fallback)
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(max = 980.dp)
                     .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Left Pane: Text & Readability
                 OrnatePanel(
@@ -167,22 +167,22 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.TextFields,
                                 contentDescription = null,
                                 tint = ImperialGold,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = stringResource(R.string.settings_section_display),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = AstralGoldLight
                             )
                         }
@@ -194,12 +194,12 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.settings_text_size),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = ParchmentIvory
                             )
                             Text(
                                 text = "${(settings.textScale * 100).roundToInt()}%",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = AstralTeal
                             )
                         }
@@ -207,7 +207,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             IconButton(
                                 onClick = { viewModel.updateTextScale(settings.textScale - 0.05f) },
@@ -216,7 +216,8 @@ fun SettingsScreen(
                                 Icon(
                                     Icons.Filled.Remove,
                                     contentDescription = "Diminuir texto",
-                                    tint = AstralGoldLight
+                                    tint = AstralGoldLight,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                             Slider(
@@ -239,19 +240,22 @@ fun SettingsScreen(
                                 Icon(
                                     Icons.Filled.Add,
                                     contentDescription = "Aumentar texto",
-                                    tint = AstralGoldLight
+                                    tint = AstralGoldLight,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
 
                         Text(
                             text = stringResource(R.string.settings_text_preview),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = ParchmentIvory,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(RunicSlate.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                                .padding(10.dp)
+                                .background(RunicSlate.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
 
                         SettingsSwitchRow(
@@ -282,24 +286,48 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = null,
-                                tint = ImperialGold,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_section_audio),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = AstralGoldLight
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = null,
+                                    tint = ImperialGold,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_section_audio),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = AstralGoldLight
+                                )
+                            }
+
+                            TextButton(
+                                onClick = viewModel::testSound,
+                                modifier = Modifier.testTag("test_sound_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.GraphicEq,
+                                    contentDescription = null,
+                                    tint = AstralTeal,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_test_sound),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AstralTeal
+                                )
+                            }
                         }
 
                         VolumeSliderBlock(
@@ -316,29 +344,6 @@ fun SettingsScreen(
                             sliderTag = "sfx_volume_slider"
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
-                                onClick = viewModel::testSound,
-                                modifier = Modifier.testTag("test_sound_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.GraphicEq,
-                                    contentDescription = null,
-                                    tint = AstralTeal,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.settings_test_sound),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = AstralTeal
-                                )
-                            }
-                        }
-
                         SettingsSwitchRow(
                             title = stringResource(R.string.settings_haptics),
                             subtitle = stringResource(R.string.settings_haptics_sub),
@@ -349,19 +354,6 @@ fun SettingsScreen(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            FantasyActionButton(
-                text = stringResource(R.string.action_back_to_menu),
-                leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                variant = FantasyButtonVariant.SECONDARY_RUNIC,
-                onClick = onBackToMenu,
-                testTag = "settings_back_to_menu_button",
-                modifier = Modifier
-                    .widthIn(max = 340.dp)
-                    .fillMaxWidth()
-            )
         }
     }
 }
@@ -373,19 +365,20 @@ private fun VolumeSliderBlock(
     onValueChange: (Float) -> Unit,
     sliderTag: String
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = ParchmentIvory
             )
             Text(
                 text = "${(value * 100).roundToInt()}%",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = AstralGoldLight
             )
         }
@@ -416,21 +409,25 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(RunicSlate.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .background(RunicSlate.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = ParchmentIvory
+                style = MaterialTheme.typography.labelLarge,
+                color = ParchmentIvory,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = AgedSilver
+                style = MaterialTheme.typography.labelSmall,
+                color = AgedSilver,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Switch(
@@ -443,7 +440,9 @@ private fun SettingsSwitchRow(
                 uncheckedTrackColor = MidnightSlate,
                 uncheckedBorderColor = BrassHairline
             ),
-            modifier = Modifier.testTag(testTag)
+            modifier = Modifier
+                .scale(0.82f)
+                .testTag(testTag)
         )
     }
 }
