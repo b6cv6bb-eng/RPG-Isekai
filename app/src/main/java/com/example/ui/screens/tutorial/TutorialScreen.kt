@@ -55,11 +55,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.components.AstralDustOverlay
-import com.example.ui.components.FantasyActionButton
-import com.example.ui.components.FantasyButtonVariant
 import com.example.ui.components.GildedDivider
 import com.example.ui.components.OrnatePanel
 import com.example.ui.theme.AgedSilver
@@ -193,7 +192,7 @@ fun TutorialScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             GildedDivider(modifier = Modifier.widthIn(max = 960.dp))
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -208,14 +207,14 @@ fun TutorialScreen(
                 if (isWide) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(
                             modifier = Modifier
-                                .width(210.dp)
+                                .width(180.dp)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             TutorialSection.entries.forEach { section ->
                                 TutorialSectionTab(
@@ -240,7 +239,7 @@ fun TutorialScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             TutorialSection.entries.forEach { section ->
                                 TutorialSectionTab(
@@ -251,7 +250,7 @@ fun TutorialScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         TutorialSectionContent(
                             section = selectedSection,
@@ -262,19 +261,6 @@ fun TutorialScreen(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            FantasyActionButton(
-                text = stringResource(R.string.action_back_to_menu),
-                leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                variant = FantasyButtonVariant.SECONDARY_RUNIC,
-                onClick = onBackToMenu,
-                testTag = "tutorial_back_to_menu_button",
-                modifier = Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-            )
         }
     }
 }
@@ -301,7 +287,7 @@ private fun TutorialSectionTab(
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -309,12 +295,14 @@ private fun TutorialSectionTab(
                 imageVector = section.icon,
                 contentDescription = null,
                 tint = if (selected) AstralGoldLight else AgedSilver,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
             Text(
                 text = stringResource(section.titleRes),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) ParchmentIvory else AgedSilver
+                color = if (selected) ParchmentIvory else AgedSilver,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -335,16 +323,16 @@ private fun TutorialSectionContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
                         color = ImperialGold.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, AntiqueBrass)
                     ) {
                         Icon(
@@ -352,20 +340,20 @@ private fun TutorialSectionContent(
                             contentDescription = null,
                             tint = AstralGoldLight,
                             modifier = Modifier
-                                .padding(10.dp)
-                                .size(24.dp)
+                                .padding(6.dp)
+                                .size(18.dp)
                         )
                     }
                     Text(
                         text = active.heading,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = AstralGoldLight
                     )
                 }
 
                 Text(
                     text = active.lead,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = ParchmentIvory
                 )
 
@@ -375,10 +363,10 @@ private fun TutorialSectionContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(RunicSlate.copy(alpha = 0.65f))
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Icon(
@@ -387,17 +375,17 @@ private fun TutorialSectionContent(
                             tint = AstralTeal,
                             modifier = Modifier
                                 .padding(top = 2.dp)
-                                .size(18.dp)
+                                .size(15.dp)
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = AstralGoldLight
                             )
                             Text(
                                 text = body,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = AgedSilver
                             )
                         }

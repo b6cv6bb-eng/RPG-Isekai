@@ -251,8 +251,8 @@ private fun MenuActionsColumn(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FantasyActionButton(
                     text = stringResource(R.string.menu_start_game),

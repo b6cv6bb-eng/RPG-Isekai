@@ -145,9 +145,9 @@ fun ContinueGameScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             GildedDivider(modifier = Modifier.widthIn(max = 820.dp))
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Box(
                 modifier = Modifier
@@ -171,8 +171,8 @@ fun ContinueGameScreen(
                     is ContinueUiState.Chronicles -> {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(bottom = 12.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp)
                         ) {
                             items(state.saves, key = { it.id }) { slot ->
                                 SaveSlotCard(
@@ -185,19 +185,6 @@ fun ContinueGameScreen(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            FantasyActionButton(
-                text = stringResource(R.string.action_back_to_menu),
-                leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
-                variant = FantasyButtonVariant.SECONDARY_RUNIC,
-                onClick = onBackToMenu,
-                testTag = "continue_back_to_menu_button",
-                modifier = Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-            )
         }
     }
 
@@ -279,24 +266,24 @@ private fun EmptyChroniclesState(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            RunicCrestEmblem()
+            RunicCrestEmblem(modifier = Modifier.size(40.dp))
             Text(
                 text = stringResource(R.string.continue_empty_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = AstralGoldLight,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = stringResource(R.string.continue_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = AgedSilver,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             FantasyActionButton(
                 text = stringResource(R.string.continue_create_now),
                 leadingIcon = Icons.Filled.AutoAwesome,
@@ -328,26 +315,26 @@ private fun SaveSlotCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ProtagonistPortrait(
                     protagonist = slot.protagonist,
-                    size = 82.dp
+                    size = 64.dp
                 )
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = slot.protagonist.fullName,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         color = AstralGoldLight,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -392,8 +379,8 @@ private fun SaveSlotCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(RunicSlate.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                        .padding(10.dp)
+                        .background(RunicSlate.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }
 

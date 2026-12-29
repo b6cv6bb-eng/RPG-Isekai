@@ -97,7 +97,7 @@ class AethermarkFlowTest {
     }
 
     @Test
-    fun `continue game screen displays empty state when no saved games exist`() {
+    fun `continue game screen displays empty state without large bottom back button`() {
         val vm = ContinueGameViewModel(repository)
         composeTestRule.setContent {
             AethermarkTheme {
@@ -110,10 +110,12 @@ class AethermarkFlowTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("continue_empty_state").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("continue_back_to_menu_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("continue_top_back_button").assertIsDisplayed()
     }
 
     @Test
-    fun `tutorial screen switches sections and exposes back action`() {
+    fun `tutorial screen switches sections fits highlights and exposes top back action`() {
         var backedOut = false
         composeTestRule.setContent {
             AethermarkTheme {
@@ -121,8 +123,9 @@ class AethermarkFlowTest {
             }
         }
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tutorial_back_to_menu_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("tutorial_tab_protagonist_craft").performClick()
-        composeTestRule.onNodeWithTag("tutorial_back_to_menu_button").performClick()
+        composeTestRule.onNodeWithTag("tutorial_top_back_button").performClick()
         assertTrue(backedOut)
     }
 

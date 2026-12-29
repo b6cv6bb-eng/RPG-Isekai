@@ -283,7 +283,7 @@ fun FantasyActionButton(
                 ),
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -296,9 +296,9 @@ fun FantasyActionButton(
                     imageVector = leadingIcon,
                     contentDescription = null,
                     tint = if (variant == FantasyButtonVariant.PRIMARY_GOLD) ObsidianVoid else ImperialGold,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(10.dp))
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -312,7 +312,7 @@ fun FantasyActionButton(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (subtitle != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,

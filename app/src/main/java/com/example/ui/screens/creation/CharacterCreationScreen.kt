@@ -265,7 +265,7 @@ fun CharacterCreationScreen(
                     .fillMaxHeight()
                     .background(Color(0xFF0E131F).copy(alpha = 0.78f), RoundedCornerShape(6.dp))
                     .border(1.dp, BrassHairline.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
-                    .padding(12.dp)
+                    .padding(10.dp)
             ) {
                 AnimatedContent(
                     targetState = uiState.activeTab,
@@ -276,7 +276,7 @@ fun CharacterCreationScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         when (tab) {
                             CreationTab.IDENTITY -> IdentitySection(uiState, viewModel)
@@ -613,7 +613,7 @@ private fun HairStyleGridTile(
 ) {
     Surface(
         modifier = modifier
-            .height(64.dp)
+            .height(52.dp)
             .clip(RoundedCornerShape(4.dp))
             .clickable(onClickLabel = style.label, onClick = onClick)
             .testTag("hair_style_${style.name.lowercase()}"),
@@ -816,7 +816,7 @@ private fun EssenceSection(
                 )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -830,12 +830,16 @@ private fun EssenceSection(
                         Text(
                             text = origin.label,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) AstralGoldLight else ParchmentIvory
+                            color = if (selected) AstralGoldLight else ParchmentIvory,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = origin.summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AgedSilver
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AgedSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (selected) {
