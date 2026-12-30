@@ -45,8 +45,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -280,10 +282,10 @@ private fun HeroStatusHud(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.widthIn(max = 270.dp),
+        modifier = modifier.widthIn(max = 285.dp),
         shape = RoundedCornerShape(14.dp),
-        color = ObsidianVoid.copy(alpha = 0.80f),
-        border = BorderStroke(1.2.dp, BrassHairline)
+        color = Color(0xFF2B221D).copy(alpha = 0.88f),
+        border = BorderStroke(1.6.dp, Color(0xFFD5A96A))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -292,7 +294,7 @@ private fun HeroStatusHud(
         ) {
             ProtagonistPortrait(
                 protagonist = state.protagonist,
-                size = 42.dp,
+                size = 44.dp,
                 isCircular = true
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -303,26 +305,30 @@ private fun HeroStatusHud(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                // HP bar
+                // HP bar with heart icon (inspired by cozy RPG HUD)
                 HudStatBar(
+                    icon = Icons.Filled.Favorite,
+                    iconTint = Color(0xFFE95C5C),
                     label = "HP",
                     value = state.hp,
                     max = state.maxHp,
-                    fillColor = Color(0xFF47B872)
+                    fillBrush = Brush.horizontalGradient(listOf(Color(0xFF3EA846), Color(0xFF72CF56)))
                 )
-                // MP bar (shown when character has magic unlocked)
+                // MP bar with astral spark (shown when character has magic unlocked)
                 if (state.hasMagic) {
                     HudStatBar(
+                        icon = Icons.Filled.Bolt,
+                        iconTint = Color(0xFF5ADDF0),
                         label = "MP",
                         value = state.mp,
                         max = state.maxMp,
-                        fillColor = AstralTeal
+                        fillBrush = Brush.horizontalGradient(listOf(Color(0xFF2196AE), Color(0xFF60E4F5)))
                     )
                 }
                 Text(
                     text = stringResource(R.string.test_world_zone_badge),
                     style = MaterialTheme.typography.labelSmall,
-                    color = AgedSilver,
+                    color = Color(0xFFE2CCA9),
                     maxLines = 1
                 )
             }
@@ -332,35 +338,43 @@ private fun HeroStatusHud(
 
 @Composable
 private fun HudStatBar(
+    icon: ImageVector,
+    iconTint: Color,
     label: String,
     value: Int,
     max: Int,
-    fillColor: Color
+    fillBrush: Brush
 ) {
     val fraction = (value.toFloat() / max.coerceAtLeast(1)).coerceIn(0f, 1f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(13.dp)
+        )
         Text(
             text = "$label $value",
             style = MaterialTheme.typography.labelSmall,
             color = ParchmentIvory,
-            modifier = Modifier.width(46.dp)
+            modifier = Modifier.width(44.dp)
         )
         Box(
             modifier = Modifier
-                .width(104.dp)
-                .height(7.dp)
+                .width(102.dp)
+                .height(8.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(MidnightSlate)
-                .border(0.6.dp, BrassHairline, RoundedCornerShape(4.dp))
+                .background(Color(0xFF1D1613))
+                .border(0.8.dp, Color(0xFF9C7B52), RoundedCornerShape(4.dp))
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(fraction)
-                    .background(fillColor)
+                    .background(fillBrush)
             )
         }
     }

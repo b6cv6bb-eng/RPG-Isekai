@@ -127,12 +127,15 @@ class TestWorldViewModel(
                     }
                 }
 
-                // Solid gentle push-out for NPC, dummy, signpost
-                val obstacles = listOf(
-                    Triple(state.npcX, state.npcY, 22f),
-                    Triple(state.dummyX, state.dummyY, 24f),
-                    Triple(state.signX, state.signY, 20f)
-                )
+                // Solid gentle push-out for NPC, dummy, signpost, and solid meadow props
+                val obstacles = buildList {
+                    add(Triple(state.npcX, state.npcY, 22f))
+                    add(Triple(state.dummyX, state.dummyY, 24f))
+                    add(Triple(state.signX, state.signY, 20f))
+                    state.props.filter { it.solidRadius > 0f }.forEach {
+                        add(Triple(it.x, it.y, it.solidRadius))
+                    }
+                }
                 obstacles.forEach { (ox, oy, rad) ->
                     val dx = px - ox
                     val dy = py - oy

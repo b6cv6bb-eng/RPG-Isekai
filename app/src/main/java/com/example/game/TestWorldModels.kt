@@ -126,6 +126,7 @@ data class TestWorldUiState(
     val signY: Float = 450f,
     val trees: List<WorldTree> = defaultMeadowTrees(),
     val flowers: List<Wildflower> = defaultWildflowers(),
+    val props: List<MeadowProp> = defaultMeadowProps(),
     val projectiles: List<MagicProjectile> = emptyList(),
     val bursts: List<MagicImpactBurst> = emptyList(),
     val floatingNumbers: List<FloatingNumber> = emptyList(),
@@ -144,14 +145,44 @@ fun defaultMeadowTrees(): List<WorldTree> = listOf(
     WorldTree(id = "t7", x = 760f, y = 760f, scale = 0.95f, trunkRadius = 24f, variant = 0)
 )
 
-fun defaultWildflowers(): List<Wildflower> = List(38) { idx ->
-    val fx = 210f + ((idx * 173 + 47) % 1080)
-    val fy = 210f + ((idx * 131 + 83) % 580)
+fun defaultWildflowers(): List<Wildflower> = List(48) { idx ->
+    val fx = 185f + ((idx * 173 + 47) % 1130)
+    val fy = 185f + ((idx * 131 + 83) % 610)
     Wildflower(
         x = fx,
         y = fy,
         colorType = idx % 4,
-        size = 4.5f + (idx % 3) * 1.4f,
+        size = 4.2f + (idx % 3) * 1.3f,
         phaseOffset = idx * 0.65f
     )
 }
+
+enum class MeadowPropKind {
+    STUMP,
+    FALLEN_LOG,
+    BOULDER,
+    MUSHROOMS,
+    ROCK_LEDGE
+}
+
+data class MeadowProp(
+    val id: String,
+    val x: Float,
+    val y: Float,
+    val kind: MeadowPropKind,
+    val scale: Float = 1f,
+    val solidRadius: Float = 0f
+)
+
+fun defaultMeadowProps(): List<MeadowProp> = listOf(
+    MeadowProp("ledge_nw", 440f, 175f, MeadowPropKind.ROCK_LEDGE, scale = 1.1f),
+    MeadowProp("ledge_ne", 830f, 172f, MeadowPropKind.ROCK_LEDGE, scale = 1.15f),
+    MeadowProp("log_1", 720f, 235f, MeadowPropKind.FALLEN_LOG, scale = 1.05f, solidRadius = 22f),
+    MeadowProp("stump_1", 920f, 385f, MeadowPropKind.STUMP, scale = 1.0f, solidRadius = 18f),
+    MeadowProp("boulder_1", 430f, 595f, MeadowPropKind.BOULDER, scale = 1.1f, solidRadius = 22f),
+    MeadowProp("boulder_2", 1185f, 560f, MeadowPropKind.BOULDER, scale = 0.95f, solidRadius = 19f),
+    MeadowProp("shrooms_1", 390f, 345f, MeadowPropKind.MUSHROOMS, scale = 1.0f),
+    MeadowProp("shrooms_2", 955f, 695f, MeadowPropKind.MUSHROOMS, scale = 1.1f),
+    MeadowProp("shrooms_3", 615f, 715f, MeadowPropKind.MUSHROOMS, scale = 0.9f)
+)
+
